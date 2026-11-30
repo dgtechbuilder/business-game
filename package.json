@@ -1,0 +1,29 @@
+{
+  "name": "business-game",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Business Game: run a collection of African businesses in Biashara Town (a mama mboga stall, a kibanda, a kinyozi, a car wash, a petrol station and more) on a landscape phone, and make every one of them successful and profitable.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "sim": "node scripts/sim-check.mjs",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "0.170.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.0"
+  }
+}
