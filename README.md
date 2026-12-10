@@ -1,1 +1,278 @@
-# business-game
+# Business Game · Biashara Town
+
+*Biashara* means **business** in Swahili.
+
+A business game for young Africans who run a business or want to, played on a landscape phone. The player inherits
+a **Mama Mboga** vegetable stall on the main road of **Biashara Town** from their aunt, Shangazi Neema, and grows a
+whole street of uniquely African businesses: a kibanda, a kinyozi and salon, a car wash, a kitenge and Ankara fashion
+house, a mobile money agent, a boda boda stage, a nyama choma joint, a posho mill, a supermarket, a jua kali garage
+and the petrol station. **The main flow is making every one of them successful and profitable**: buy the right
+stock, price it fairly, match the team to the crowd, pay people well, serve customers, read the day's news and the
+books, and invest in the upgrades that pay back.
+
+The game is built in React + TypeScript with the same structure, stage and art direction as
+[TemoLima](https://github.com/dgtechbuilder/limagame) (the farming game it is modelled on): an 874 × 402 landscape
+stage scaled to the screen, a toon-shaded three.js world as the home screen, pages with sections down the left,
+Back · Menu · Home navigation on every screen, page addresses, a reducer-and-localStorage save, and Playwright
+play-tests. Its colours are **blue and yellow**.
+
+![Biashara Town: the street, the HUD and Shangazi Neema's hint](docs/town.webp)
+
+---
+
+## Contents
+
+- [What a player does](#what-a-player-does)
+- [The businesses](#the-businesses)
+- [How a business day works](#how-a-business-day-works)
+- [Making a business a success: the five stars](#making-a-business-a-success-the-five-stars)
+- [The town: news, weather, the SACCO](#the-town-news-weather-the-sacco)
+- [Screens](#screens)
+- [Design](#design)
+- [Run it locally](#run-it-locally)
+- [Deploy](#deploy)
+- [Project structure](#project-structure)
+- [Tests and the balance check](#tests-and-the-balance-check)
+- [Assumptions and open decisions](#assumptions-and-open-decisions)
+
+---
+
+## What a player does
+
+| When | What happens |
+| --- | --- |
+| **0:00** | Names the owner (or taps *Wanjiku*, *Otieno*, *Kofi*, *Amina*…) and picks a look. |
+| **0:10** | **The story so far**, three short pages: Shangazi Neema hands over her Mama Mboga stall and KSh 20,000, and explains the goal: make every business a success. |
+| **0:30** | **Biashara Town** opens: a 3D street with a clock-tower roundabout, matatus, bodas and people. Neema's hint says: tap your stall and buy today's stock. |
+| **1:00** | Buys sukuma wiki, tomatoes and onions at today's wholesale price, checks the prices, then **serves customers at the counter** by hand ("Habari! Nipe 2 bunches of sukuma wiki…"). |
+| **2:00** | **Closes the day**: the report shows customers served, sales, costs, profit, reputation and the first stars. The next morning starts with **Biashara Daily**, the town paper. |
+| **Day 2 →** | Opens a second business, saving up or borrowing from the **SACCO**. |
+| **Every day** | Reads the paper (weather, market day, payday, power cuts, big orders, the county inspector, thieves, a rival), stocks each business, adjusts prices, workers and wages, buys upgrades, serves at the counter, closes the day. |
+| **Every week** | Earns stars, raises the **town level**, and unlocks bigger plots, up to the petrol station at level 5. |
+
+![The first screen: name the owner, pick a look](docs/first-session.webp)
+
+## The businesses
+
+Twelve plots, six on the main road and six on Soko Road. Each business has its own products or services, costs,
+crowd and week (`src/sim/catalog.ts`). Prices are small-town Kenyan shillings, rounded (a game estimate).
+
+| Business | Sells | To open | Level | What makes it tick |
+| --- | --- | --- | --- | --- |
+| 🥬 **Mama Mboga Stall** | Sukuma wiki, tomatoes, onions, bananas, avocados | KSh 10,000 (given) | 1 | Greens wilt overnight: buy what today sells. Market days (Tue, Fri) are busy. |
+| 🍲 **Mama Ntilie Kitchen** (kibanda) | Chapati, ugali na sukuma, githeri, mandazi, chai | KSh 35,000 | 1 | Cooked food does not keep; workers eat on weekdays. |
+| 💈 **Kinyozi & Salon** | Haircuts, shaves, braids, wash & set, kids' cuts | KSh 55,000 | 1 | A barber serves ~12 a day; Fridays and Saturdays fill up; needs power. |
+| 🚗 **Splash Car Wash** | Body wash, full wash, engine wash, boda wash, carpets | KSh 60,000 | 2 | Nobody washes a car in the rain; weekends are busy. |
+| 👗 **Kitenge & Ankara House** | Kitenge dresses, Ankara shirts, kanga/leso, school uniforms, tailoring | KSh 80,000 | 2 | Fabric keeps, but stock ties up cash; weddings and school openings sell out. |
+| 📲 **Mobile Money Agent** | Withdrawals, deposits, airtime, power tokens, bills | KSh 50,000 | 2 | Commission is fixed by the network; trust and being open matter most. |
+| 🏍️ **Boda Boda Stage** | Short and long rides, parcels, market loads | KSh 90,000 | 3 | Rain and matatu strikes are good days; fuel prices bite. |
+| 🍖 **Nyama Choma Joint** | Nyama choma, mutura, kachumbari & ugali, sodas | KSh 70,000 | 3 | Weekends make the money; meat bought Monday is gone by Friday. |
+| 🌽 **Posho Mill** | Milling by the 10 kg, its own unga, maize bran | KSh 120,000 | 3 | No power, no mill: a generator pays for itself. |
+| 🛒 **Duka Kubwa Supermarket** | Unga, sugar, cooking oil, bread, milk, soap | KSh 250,000 | 4 | Many thin margins; an empty shelf loses the customer. |
+| 🔧 **Jua Kali Garage** | Punctures, oil changes, brakes, engine repair, welding | KSh 180,000 | 4 | Fundis are few and valuable; Mondays are busy. |
+| ⛽ **Biashara Petrol Station** | Petrol, diesel, paraffin, motor oil, air & water | KSh 600,000 | 5 | Pump prices are capped by the regulator: sell more litres, be honest at the pump. |
+
+Every business also has **upgrades** (shade umbrellas, a zeer-pot cooler, a gas jiko, a solar fridge, a UV
+steriliser, a pressure washer, a WhatsApp catalogue, a safe and CCTV, helmets and reflectors, a chest freezer, a
+dehuller, display fridges, a diagnostic scanner, an extra pump island…), **customer care training**, a **generator
+or solar** where power matters, a **night askari** where thieves matter, and a **manager** who buys the stock each
+morning and runs the counter, so a big town does not need micromanaging.
+
+## How a business day works
+
+All of it is in `src/sim/model.ts`, pure functions with no screens, used by the reducer, the pages, the tests and
+the balance check.
+
+1. **Footfall.** Each business has a base crowd for a normal day at a fair price and 2.5 stars. It moves with the
+   day of the week, the weather (rain sinks the car wash and lifts the bodas), payday, public holidays, schools
+   opening, a matatu strike, a big order, a rival nearby, the **reputation** (0.25 + 0.3 × stars), advertising and
+   upgrades, and a little luck. The Today tab shows each factor ("Saturday ▲70%", "Rain ▼70%").
+2. **Prices.** Each product has a price the town expects. Above it, customers turn away (sharply for flour or fuel,
+   gently for a haircut); below it, a few more come but each sale earns less. Mobile money commissions are fixed
+   and pump prices are capped by the regulator.
+3. **Capacity.** Each worker serves so many customers a day (a barber ~12, a fundi ~5, a till ~55), raised by
+   upgrades and lowered by poor morale or a power cut without backup. The rest of the queue leaves.
+4. **Stock.** Goods are bought before the day at that day's wholesale price (it moves ±8% daily; fuel jumps when
+   prices rise). A customer who wants something that is out of stock buys it elsewhere. Overnight, perishables
+   go off (sukuma 40%, cooked food 90%, milk 60%; less with a cooler or fridge) and thieves may take 30% of the
+   stock unless there is an askari or a safe. Services pay for their supplies as they are used.
+5. **Costs.** Wages (low, fair or generous), rent and the county's daily fee, power, water, gas or charcoal,
+   upgrade running costs, advertising, and any fine.
+6. **Satisfaction → reputation.** Customers rate the day: service quality (upgrades, training), served right at the
+   counter, the queue, empty shelves, prices above or below fair, and the team's morale. Reputation moves a fifth of
+   the way to that rating each day, so it takes good days in a row to earn stars and bad days in a row to lose them.
+7. **The team.** Morale follows wages and workload; an unhappy team works slower, and someone may quit.
+8. **The counter.** The player can serve up to six customers a business a day by hand. Each one asks for something
+   in the town's mix of Swahili, Sheng and English; served right first time lifts satisfaction, and some tip.
+
+**Shangazi Neema's advice** (`src/sim/advice.ts`) turns every number that cost money into a plain sentence with the
+tab that fixes it: "Yesterday you ran out of tomatoes", "14 customers gave up on the queue: hire another worker or
+buy the second barber chair", "KSh 620 of stock was lost overnight: buy closer to what sells, or get the
+evaporative cooler", "Customers grumble that chapati is 30% dearer than the town expects". Urgent ones (empty
+shelves, no workers, the inspector coming) put a red **!** over the building and on its chip.
+
+![A business's Today tab: the crowd, the factors and the advice](docs/business-today.webp)
+
+## Making a business a success: the five stars
+
+| Star | Goal |
+| --- | --- |
+| ★ Open for business | Serve the first customers |
+| ★ A profitable day | Close a day with a profit |
+| ★ A profitable week | A profit over 7 days in a row |
+| ★ Loved by the town | A 4-star reputation (needs good service, upgrades and serving at the counter, not just low prices) |
+| ★ Paid back | Earn back what it cost to open |
+
+Three stars make a business *thriving*; five make it a *success*. Every 3 stars raise the **town level**, which
+opens the bigger plots. Town goals add the long game: a second business, debt free, five on the street, KSh 100,000,
+a KSh 20,000 day, three 4-star businesses, every business thriving, all twelve open, a million shillings, and
+**Biashara tycoon**: every business a five-star success.
+
+![The day's report](docs/report.webp)
+
+## The town: news, weather, the SACCO
+
+- **Calendar.** Day 1 is Monday 6 January (schools opening). Weekdays, paydays (the last days of the month and the
+  first two), public holidays (Madaraka, Mashujaa, Jamhuri, Christmas…), the long and short rains.
+- **Biashara Daily**, the morning paper, opens each day before anything is decided: the weather and the news, and a
+  line for each business ("Nyama choma: busy (+45%)", "Car wash: quiet (−70%)").
+- **Events** (worked out from the game's seed and the day, so a reload never changes them): power cuts, fuel price
+  rises for four days, matatu strikes, big orders (a harambee, a wedding, the football club's cup), the county
+  inspector (well-run businesses pass and gain trust, the rest are fined), thieves, and a rival opening nearby.
+- **The SACCO** lends to grow: up to KSh 50,000 plus 40% of what the open businesses cost, repaid with 10% over 20
+  days at the close of each day. Repaying early costs nothing extra. Cash below zero is an overdraft at 2% a day.
+- **The wallet** keeps every payment in and out, and the books of every business side by side.
+
+![Biashara Daily, the morning paper](docs/news.webp)
+
+## Screens
+
+| Address | Screen |
+| --- | --- |
+| `#/welcome`, `#/story` | Name and look; Shangazi Neema's story |
+| `#/town` | The 3D street: drag to pan, wheel or pinch to zoom, tap a building or a label to open it. HUD: the owner and town level, the date and weather, cash, Goals · SACCO · News, the business chips, **Close the day** |
+| `#/business/<id>/today` · `stock` · `prices` · `team` · `upgrades` · `books` | A business's page (`src/screens/BizPage.tsx`) |
+| `#/business/<id>/open` | A plot for sale, or locked by the town level |
+| `#/business/<id>/counter` | Serving at the counter (`src/serve/Counter.tsx`) |
+| `#/news`, `#/report` | The morning paper; the last day's report |
+| `#/wallet/cash` · `loan` · `books` | Cash and payments; the SACCO; every business's books |
+| `#/goals/businesses` · `town` | Stars and goals |
+| `#/menu`, `#/settings`, `#/help` | Main menu, settings (name and look, sound, music, reduce motion, start again), how to play |
+
+Back and Forward in the browser work, and a typed address opens that screen if the player may go there yet.
+
+![Serving at the counter](docs/counter.webp)
+![The books: profit day by day](docs/business-books.webp)
+
+## Design
+
+- **Stage.** 874 × 402 (an iPhone held sideways), scaled to fit the window and re-fitted on rotation, with a
+  "turn your phone sideways" hint in portrait, as in TemoLima (`src/fit.ts`, `src/App.tsx`).
+- **Colours.** Blue and yellow lead: navy `#0a2557` and blue `#1552b8` for frames, headings and pills; yellow
+  `#ffc61a` for buttons, highlights and the frame's inner edge; white-blue `#eef4ff` sheets for reading. Green and red
+  only for profit and loss. All tokens are at the top of `src/styles.css`.
+- **The look.** TemoLima's: cream sheets become white-blue sheets in a yellow-and-navy frame; gold buttons become
+  yellow buttons with dark text; dark nav pills with a yellow ring; figure tiles with an uppercase label; Poppins
+  and the Twemoji icon font (bundled, so icons look the same on every phone).
+- **The town.** three.js with cel shading in three tones and an ink outline (TemoLima's toon style), built from
+  simple shapes in `src/town/models.ts`: painted shop signs on canvases, iron-sheet roofs, striped awnings,
+  yellow-and-black kerbs, wooden power poles with sagging wires, acacias and jacarandas, a clock-tower roundabout,
+  matatus in bold livery, bodas with riders, and people in headwraps, caps and kitenge colours. Plots for sale are
+  fenced in blue iron sheets with a yellow sign. Rainy days darken the sky and it rains.
+- **People.** Portraits are drawn in SVG (`src/components/Avatar.tsx`): doeks, braids, afros, fades, a kufi.
+- **Sound.** Made in the browser with Web Audio (`src/sfx.ts`): a ding, a cash-register ka-ching, a fanfare, and a
+  soft pentatonic marimba loop; each can be turned off in Settings.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build in dist/
+npm run preview    # serve the production build
+npm run typecheck  # TypeScript, no output files
+npm run sim        # the balance check: every business played 60 days three ways
+npm test           # Playwright play-tests and simulation checks
+```
+
+Needs Node 18 or newer (CI uses Node 20). There is no backend: everything runs in the browser and the game is saved
+on the phone (`localStorage`).
+
+**Stack**: React 19 and TypeScript 5, Vite 6, three.js 0.170 for the town, Playwright for the tests. No other
+runtime dependencies.
+
+## Deploy
+
+As TemoLima: every push to `main` builds the site and publishes it to GitHub Pages with
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) (install → type-check → `vite build` → deploy). In the
+repository settings, set *Pages → Build and deployment → Source* to **GitHub Actions** once. The build uses a relative
+base, so it works at `https://<user>.github.io/business-game/` or any other path. Pull requests run
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml): type-check, build and the Playwright tests.
+
+## Project structure
+
+```
+src/
+  main.tsx                 entry point (fonts, styles)
+  App.tsx                  scales the stage; page addresses; sound; routes the intro, the town and every screen
+  state.ts                 game state, every player action (reducer), closing the day, the SACCO, town goals,
+                           page addresses (pathOf / routeTo) and saving
+  money.ts                 KSh on screen
+  sfx.ts                   sound effects and the music loop (Web Audio)
+  fit.ts                   the 874 × 402 stage and its fit to the window
+  sim/
+    catalog.ts             the twelve businesses: products, prices, costs, crowds, weeks, upgrades, looks
+    calendar.ts            the calendar, weather and the town's news, from the seed and the day
+    model.ts               one business day: demand, capacity, stock, spoilage, costs, satisfaction,
+                           reputation, morale, goals and the town level
+    advice.ts              Shangazi Neema's advice for a business, with the tab that fixes each problem
+    index.ts               all of the above, for scripts/sim-check.mjs
+  town/
+    Town.tsx               the town screen: the 3D street, labels over the plots, the HUD, the coach
+    engine.ts              three.js scene: roads, roundabout, plots, traffic, rain, camera, tap to open
+    models.ts              buildings for every business, plots for sale, people, bodas, matatus, cars, trees
+    art.ts                 toon materials, ink outlines, painted signs, kitenge prints, awnings
+  screens/
+    BizPage.tsx            a business: Today, Stock, Prices & ads, Team, Upgrades, Books
+    Dialogs.tsx            a plot for sale, the day's report, the morning paper
+    Pages.tsx              wallet and SACCO, goals, main menu, settings, how to play
+  serve/Counter.tsx        serving customers at the counter
+  first/Intro.tsx          naming the owner and Shangazi Neema's story
+  components/              Page and Dialog shells, navigation, tiles, stars, meters, avatars
+  dev/hook.ts              ?dev in a dev build: window.__biz for the tests
+  fonts/                   Poppins (OFL) and Twemoji (CC-BY 4.0 / OFL), bundled
+public/                    manifest and icons
+scripts/sim-check.mjs      the balance check
+tests/                     Playwright: the first day, the SACCO and a second business, and the simulation's rules
+docs/                      screenshots for this README
+```
+
+## Tests and the balance check
+
+`npm test` runs:
+
+- **`tests/first-day.spec.ts`** in Chromium (WebGL through SwiftShader): the whole first session as a player plays
+  it (name, story, the town, buy stock, serve a customer at the counter right first time, close the day, the report,
+  the morning paper, Neema's next hint), and borrowing from the SACCO to open the kibanda.
+- **`tests/sim.spec.ts`**, no browser: every business makes money over two weeks when stocked and fairly priced; empty
+  shelves sell nothing and the advice says so; prices far above fair cost stars; the goals are earned; the same day
+  always computes the same.
+
+`npm run sim` plays every business for 60 days three ways (well run, run plainly, run carelessly with high prices
+and overbuying) and prints what each earns a day, its reputation and how many days it takes to pay back. Well run,
+each pays back in about 7 to 24 days; tune the numbers in `src/sim/catalog.ts`.
+
+If Playwright's own browser is not installed, `BIZ_CHROMIUM=/path/to/chromium npm test` uses another.
+
+## Assumptions and open decisions
+
+- **Prices and costs** are small-town Kenyan estimates, rounded, not sourced figures; the game is about decisions,
+  not exact prices. Money is shown in KSh only (TemoLima converts to the player's currency; that could follow).
+- **Names and words** lean Kenyan and Tanzanian (Swahili, Sheng) with pan-African touches (Ankara, kitenge, jua
+  kali, boda boda). More regional businesses (a spaza shop, a chop bar, a suya spot, a shisanyama) would fit the same
+  catalogue format.
+- **One owner, one town.** No other players or rival owners; rivals appear as news events.
+- **Not yet built** (TemoLima has them; they are good next steps): a service worker for offline play, cloud save,
+  analytics, game-controller support, read-aloud, partner offers, certificates.
+- **The repository** was empty; this is the first version. TemoLima was used as the reference for structure, art
+  direction and logic, and was not changed.
