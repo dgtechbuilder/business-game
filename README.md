@@ -31,6 +31,8 @@ play-tests. Its colours are **blue and yellow**.
 - [Design](#design)
 - [Run it locally](#run-it-locally)
 - [Deploy](#deploy)
+- [Play offline and install to the home screen](#play-offline-and-install-to-the-home-screen)
+- [Analytics](#analytics)
 - [Project structure](#project-structure)
 - [Tests and the balance check](#tests-and-the-balance-check)
 - [Assumptions and open decisions](#assumptions-and-open-decisions)
@@ -198,8 +200,8 @@ npm test           # Playwright play-tests and simulation checks
 Needs Node 18 or newer (CI uses Node 20). There is no backend: everything runs in the browser and the game is saved
 on the phone (`localStorage`).
 
-**Stack**: React 19 and TypeScript 5, Vite 6, three.js 0.170 for the town, Playwright for the tests. No other
-runtime dependencies.
+**Stack**: React 19 and TypeScript 5, Vite 6, three.js 0.170 for the town, Playwright for the tests. The only other runtime
+dependency is mixpanel-browser, for the playtest analytics (off unless a token is set).
 
 ## Deploy
 
@@ -208,6 +210,39 @@ As TemoLima: every push to `main` builds the site and publishes it to GitHub Pag
 repository settings, set *Pages → Build and deployment → Source* to **GitHub Actions** once. The build uses a relative
 base, so it works at `https://<user>.github.io/business-game/` or any other path. Pull requests run
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml): type-check, build and the Playwright tests.
+
+## Play offline and install to the home screen
+
+[`public/sw.js`](public/sw.js) is a service worker. On the first visit it keeps the whole game on the phone (the
+page, every script, the 3D town, fonts and icons), two files at a time so the game stays quick to open. From the
+second visit on, the game opens and plays with no signal. The page itself is fetched fresh when there is a signal
+(falling back to the kept copy after 3 seconds), and the hashed files are served from the phone. The list of files
+is written into `sw.js` at build time by a small Vite plugin in [`vite.config.ts`](vite.config.ts), so each deploy
+is a new version; the version before is kept until the new one is complete. Saves stay in `localStorage` as before.
+
+*Settings → On your phone* says whether the game is ready to play offline (with a button to download the rest if a
+visit was cut short) and offers **Add to home screen**: the browser's own install prompt on Android and Chrome, and
+the Share → Add to Home Screen steps on iPhone. The manifest opens the game full screen in landscape.
+
+Add `?fresh` to the address to skip the service worker (handy after a deploy); `?dev` skips it too.
+
+## Analytics
+
+The playtest build reports how players play to Mixpanel, ported from TemoLima's analytics. Every event and property is
+listed in [`docs/analytics.md`](docs/analytics.md). The questions they answer:
+
+- **Where do new players stop?** `first_day_step` for each step of the guided first day, in order, then
+  `first_day_completed`. A funnel on `step_number` shows the step each player never reached.
+- **How long do they play, and do they come back?** `session_started` (with `returning` and
+  `days_since_first_visit`), `session_ended` (with `session_seconds` and `last_screen`) and `day_closed`.
+- **What do they do?** `screen_viewed` for every screen, and an event for each decision: opening a business, buying
+  stock, serving at the counter, prices, team, ads, upgrades, SACCO loans, stars and town levels.
+
+It is **off until a token is set**: nothing is loaded or sent without one. To turn it on, make a Mixpanel project for
+the game (a separate one from TemoLima's) and add its project token as a repository *variable* named
+`MIXPANEL_TOKEN` (*Settings → Secrets and variables → Actions → Variables*); the deploy workflow passes it to the build.
+After a few screens the player is asked once whether to help improve the game; **No thanks** stops every event on
+that phone. No names or other personal details are sent: the owner's name stays on the phone.
 
 ## Project structure
 
@@ -239,12 +274,16 @@ src/
   serve/Counter.tsx        serving customers at the counter
   first/Intro.tsx          naming the owner and Shangazi Neema's story
   components/              Page and Dialog shells, navigation, tiles, stars, meters, avatars
+  analytics/               Mixpanel: the events (useAnalytics.ts), the SDK and consent (mixpanel.ts), visit
+                           details (context.ts), the consent card (Consent.tsx)
+  net/                     the service worker's status and the download button (offline.ts); home screen
+                           install (install.ts)
   dev/hook.ts              ?dev in a dev build: window.__biz for the tests
   fonts/                   Poppins (OFL) and Twemoji (CC-BY 4.0 / OFL), bundled
-public/                    manifest and icons
+public/                    manifest, icons and the service worker (sw.js)
 scripts/sim-check.mjs      the balance check
 tests/                     Playwright: the first day, the SACCO and a second business, and the simulation's rules
-docs/                      screenshots for this README
+docs/                      screenshots for this README; analytics.md, every analytics event
 ```
 
 ## Tests and the balance check
@@ -254,6 +293,14 @@ docs/                      screenshots for this README
 - **`tests/first-day.spec.ts`** in Chromium (WebGL through SwiftShader): the whole first session as a player plays
   it (name, story, the town, buy stock, serve a customer at the counter right first time, close the day, the report,
   the morning paper, Neema's next hint), and borrowing from the SACCO to open the kibanda.
+- **`tests/offline.spec.ts`** in Chromium, on the production build (`npm run build` first; skipped without it): a
+  second visit opens and plays the first day with the network cut off, Settings says the game is ready to play
+  offline, and the manifest makes it installable.
+- **`tests/analytics.spec.ts`** in Chromium, with the events kept on the page instead of sent: the first visit and
+  its UTM tags, the first-day steps and screens, `day_closed`, and the consent card (asked after a few screens; No
+  thanks stops every event).
+- **`tests/analytics-rules.spec.ts`**, no browser: the events each change of state sends, in order, and that a
+  refused action (not enough cash) sends nothing.
 - **`tests/sim.spec.ts`**, no browser: every business makes money over two weeks when stocked and fairly priced; empty
   shelves sell nothing and the advice says so; prices far above fair cost stars; the goals are earned; the same day
   always computes the same.
@@ -272,7 +319,6 @@ If Playwright's own browser is not installed, `BIZ_CHROMIUM=/path/to/chromium np
   kali, boda boda). More regional businesses (a spaza shop, a chop bar, a suya spot, a shisanyama) would fit the same
   catalogue format.
 - **One owner, one town.** No other players or rival owners; rivals appear as news events.
-- **Not yet built** (TemoLima has them; they are good next steps): a service worker for offline play, cloud save,
-  analytics, game-controller support, read-aloud, partner offers, certificates.
+- **Not yet built** (TemoLima has them; they are good next steps): cloud save, game-controller support, read-aloud, partner offers, certificates.
 - **The repository** was empty; this is the first version. TemoLima was used as the reference for structure, art
   direction and logic, and was not changed.

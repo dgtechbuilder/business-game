@@ -8,6 +8,8 @@ import { Counter } from './serve/Counter';
 import { pathOf, useGame } from './state';
 import { setMusic, setSoundOn, sfx, startMusic } from './sfx';
 import { fitScale } from './fit';
+import { useAnalytics } from './analytics/useAnalytics';
+import { AnalyticsConsent } from './analytics/Consent';
 
 // the 3D town (and three.js with it) loads while the player names their owner and reads the story
 const loadTown = () => import('./town/Town');
@@ -39,7 +41,9 @@ function useStageScale() {
 }
 
 export default function App() {
-  const [s, dispatch] = useGame();
+  const [s, rawDispatch] = useGame();
+  // every action passes through the analytics (src/analytics), which notes what changed; nothing is sent when it is off
+  const dispatch = useAnalytics(s, rawDispatch);
   const scale = useStageScale();
 
   // Play-tests: ?dev in a dev build exposes the state and the dispatch as window.__biz (never in production)
@@ -137,6 +141,7 @@ export default function App() {
               {m?.kind === 'help' && <HelpPage dispatch={dispatch} />}
             </>
           )}
+          <AnalyticsConsent />
           {toastOn && s.toast && (
             <div key={s.toast.id} className="toast" role="status">
               {s.toast.text}

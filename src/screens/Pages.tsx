@@ -6,6 +6,9 @@ import { ksh, kshSigned, num } from '../money';
 import { Dialog, Page } from '../components/Page';
 import { Avatar, LOOKS, NEEMA } from '../components/Avatar';
 import { Btn, E, Meter, Stars, Switch, Tile } from '../components/ui';
+import { useOffline } from '../net/offline';
+import { promptInstall, useInstallWay } from '../net/install';
+import { trackOffline } from '../analytics/useAnalytics';
 
 /* The owner's pages: the wallet (cash, the SACCO loan, every business's books), goals, the main menu, settings
    and how to play. */
@@ -244,7 +247,7 @@ export function MainMenu({ s, dispatch }: { s: GameState; dispatch: Dispatch<Act
     { emoji: '🏆', label: 'Goals', note: 'Stars and town level', run: () => open({ kind: 'goals', tab: 'businesses' }) },
     ...(s.report ? [{ emoji: '📊', label: 'Last day’s report', note: `Day ${s.report.day}`, run: () => open({ kind: 'report' }) }] : []),
     { emoji: '❓', label: 'How to play', note: 'The basics of running a business', run: () => open({ kind: 'help' }) },
-    { emoji: '⚙️', label: 'Settings', note: 'Name, sound, start again', run: () => open({ kind: 'settings' }) },
+    { emoji: '⚙️', label: 'Settings', note: 'Name, sound, play offline', run: () => open({ kind: 'settings' }) },
   ];
   const opened = BIZ.filter(d => s.biz[d.id].open);
   return (
@@ -334,7 +337,64 @@ export function SettingsPage({ s, dispatch }: { s: GameState; dispatch: Dispatch
           </p>
         </div>
       </div>
+      <OnYourPhone />
     </Dialog>
+  );
+}
+
+/* Settings › On your phone: whether the whole game is kept for playing with no signal, and adding it to the home
+   screen (src/net). Shown only where the browser can do these things. */
+function OnYourPhone() {
+  const off = useOffline();
+  const way = useInstallWay();
+  if (off.state === 'unsupported' && way === 'none') return null;
+  const offline = {
+    checking: 'Checking whether the game is kept on this phone…',
+    ready: 'Ready to play offline: the whole game is kept on this phone.',
+    partial: `Part of the game is kept on this phone (${off.kept ?? 0} of ${off.total ?? 0} files). Download the rest where there is a signal.`,
+    downloading: 'Downloading the game to this phone…',
+    unsupported: '',
+  }[off.state];
+  // the browser's own appinstalled event sends app_installed (src/main.tsx)
+  const install = () => void promptInstall();
+  return (
+    <div className="col" style={{ gap: 6, marginTop: 10 }}>
+      <p className="section-title">On your phone</p>
+      {offline && (
+        <div className="phone-row offline-status" data-state={off.state}>
+          <E>{off.state === 'ready' ? '✅' : '📶'}</E>
+          <span>{offline}</span>
+          {off.state === 'partial' && (
+            <Btn size="small" kind="ghost" onClick={() => (off.download(), trackOffline(off.kept ?? 0, off.total ?? 0))}>
+              Download the rest
+            </Btn>
+          )}
+        </div>
+      )}
+      {way === 'prompt' && (
+        <div className="phone-row">
+          <E>📲</E>
+          <span>Add Business Game to your home screen: it opens full screen, like an app.</span>
+          <Btn size="small" onClick={install}>
+            Add to home screen
+          </Btn>
+        </div>
+      )}
+      {way === 'ios' && (
+        <div className="phone-row">
+          <E>📲</E>
+          <span>
+            To add Business Game to your home screen, tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>.
+          </span>
+        </div>
+      )}
+      {way === 'installed' && (
+        <div className="phone-row">
+          <E>📲</E>
+          <span>Business Game is on your home screen.</span>
+        </div>
+      )}
+    </div>
   );
 }
 
