@@ -13,6 +13,7 @@
     "test": "playwright test"
   },
   "dependencies": {
+    "@sentry/browser": "^11.26.0",
     "mixpanel-browser": "^2.87.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
+    "@sentry/vite-plugin": "^11.26.0",
     "@types/mixpanel-browser": "^2.60.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
