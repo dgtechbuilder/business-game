@@ -30,6 +30,11 @@ jobs:
           # the Mixpanel project for play analytics (src/analytics): a repository variable, Settings › Secrets and
           # variables › Actions › Variables › MIXPANEL_TOKEN. Without it the game sends no analytics.
           VITE_MIXPANEL_TOKEN: ${{ vars.MIXPANEL_TOKEN }}
+          # crash reports (src/monitoring, README › Crash reports): off until these are set in the repository settings
+          VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

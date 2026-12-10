@@ -244,6 +244,24 @@ the game (a separate one from TemoLima's) and add its project token as a reposit
 After a few screens the player is asked once whether to help improve the game; **No thanks** stops every event on
 that phone. No names or other personal details are sent: the owner's name stays on the phone.
 
+## Crash reports (Sentry)
+
+The published game sends its errors to Sentry ([`src/monitoring/`](src/monitoring), the same set-up as TemoLima's), so
+a broken screen on a player's phone reaches the team with the game version, the screen and whether the phone was
+online. It stays off until the repository has these settings (*Settings → Secrets and variables → Actions*):
+
+- variable `SENTRY_DSN`: the Sentry project's DSN (*Project settings → Client Keys*);
+- variables `SENTRY_ORG` and `SENTRY_PROJECT`: the organization and project slugs;
+- secret `SENTRY_AUTH_TOKEN`: an organization token, so the deploy can send source maps (they are deleted before
+  publishing, so players never download them).
+
+Reports carry no player: no name, save file, cookies, query string or console messages. In the Sentry project's
+*Security & Privacy* settings, turn on **Data Scrubber** and **Prevent Storing of IP Addresses**. Reports made offline
+wait on the phone (up to 30) and go when the signal returns; at most 25 go per visit. The SDK downloads on its own
+after the first screen, so it never slows the start. It is off in development and the play-tests;
+`localStorage['biz-sentry-test'] = '1'` turns on a test sink that keeps reports in `window.__bizSentry` and sends
+nothing ([`tests/sentry.spec.ts`](tests/sentry.spec.ts)).
+
 ## Project structure
 
 ```
