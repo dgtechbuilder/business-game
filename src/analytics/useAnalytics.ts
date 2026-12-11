@@ -57,7 +57,7 @@ export function useAnalytics(s: GameState, dispatch: Dispatch<Action>): Dispatch
     const k = kept();
     const first = !k.firstVisit;
     if (first) keep({ firstVisit: Date.now() });
-    mpRegister({ session_id: sessionId, game_version: GAME_VERSION, installed: standalone(), device_type: deviceOf(), browser: browserOf() });
+    mpRegister({ session_id: sessionId, game_version: GAME_VERSION, installed: standalone(), device_type: deviceOf(), browser: browserOf(), country: s.settings.country });
     if (first) mpTrack('first_visit', { referrer: referrerOf(), ...utmOf(), locale: locale(), offline_capable: 'serviceWorker' in navigator });
     mpTrack('session_started', { returning: !first, days_since_first_visit: first ? 0 : Math.floor((secsSince(k.firstVisit) ?? 0) / 86400), day: s.day, phase: s.phase, ...utmOf() });
     // the end of the visit: sent at once, as the page goes
@@ -95,7 +95,7 @@ export function useAnalytics(s: GameState, dispatch: Dispatch<Action>): Dispatch
     const done = acts.current.splice(0);
     if (!mpOn() || before === s) return;
     for (const e of eventsOf(before, s, done)) mpTrack(e.name, e.props);
-    mpRegister({ day: s.day, town_level: levelOf(s), businesses_open: openIds(s).length });
+    mpRegister({ day: s.day, town_level: levelOf(s), businesses_open: openIds(s).length, country: s.settings.country });
   }, [s]);
 
   return tracked;
@@ -122,6 +122,8 @@ function step(id: FirstDayStep, out: Ev[]) {
 export function eventsOf(a: GameState, b: GameState, actions: Action[]): Ev[] {
   const out: Ev[] = [];
   const types = new Set(actions.map(x => x.type));
+
+  if (a.settings.country !== b.settings.country) out.push({ name: 'country_changed', props: { from: a.settings.country, to: b.settings.country, day: b.day } });
 
   if (types.has('reset')) {
     out.push({ name: 'game_restarted', props: { day_reached: a.day, businesses_open: openIds(a).length, town_level: levelOf(a), cash: a.cash } });

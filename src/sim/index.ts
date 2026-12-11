@@ -2,3 +2,4 @@
 export * from './catalog';
 export * from './calendar';
 export * from './model';
+export * from './region';

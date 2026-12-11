@@ -3,6 +3,7 @@
    tell the player what today brings before they decide anything. */
 
 import { BIZ_IDS, type BizId } from './catalog';
+import { countryDef } from './region';
 
 /** Day 1 is Monday 6 January: the new year, schools opening. */
 const START = Date.UTC(2025, 0, 6);
@@ -120,11 +121,11 @@ export interface News {
   good: boolean;
 }
 
-/** Holidays the town keeps: busier for food, drink, fashion and bodas; quieter for the garage and the mill. */
-const HOLIDAYS: Record<string, string> = { '0-1': 'New Year', '4-1': 'Labour Day', '5-1': 'Madaraka Day', '9-10': 'Huduma Day', '9-20': 'Mashujaa Day', '11-12': 'Jamhuri Day', '11-25': 'Christmas', '11-26': 'Boxing Day' };
+/** Holidays the town keeps (the country's fixed-date public holidays): busier for food, drink, fashion and bodas;
+    quieter for the garage and the mill. */
 export function holidayOf(day: number) {
   const d = dateOf(day);
-  return HOLIDAYS[`${d.getUTCMonth()}-${d.getUTCDate()}`] ?? null;
+  return countryDef().holidays[`${d.getUTCMonth()}-${d.getUTCDate()}`] ?? null;
 }
 /** The first week of a school term (January, May, September): uniforms, books and fees. */
 export function schoolOpening(day: number) {

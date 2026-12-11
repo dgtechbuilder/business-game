@@ -127,7 +127,7 @@ export default function App() {
           ) : (
             <>
               <Suspense fallback={<div className="abs" style={{ inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 700, background: 'linear-gradient(180deg,#8fd0ff,#d8955c)' }}>Opening Biashara Town…</div>}>
-                <Town s={s} dispatch={dispatch} paused={!!m && m.kind !== 'plot'} scale={scale} />
+                <Town key={s.settings.country} s={s} dispatch={dispatch} paused={!!m && m.kind !== 'plot'} scale={scale} />
               </Suspense>
               {m?.kind === 'biz' && <BizPage s={s} dispatch={dispatch} id={m.id} tab={m.tab} />}
               {m?.kind === 'plot' && <PlotDialog s={s} dispatch={dispatch} id={m.id} />}

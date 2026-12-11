@@ -4,6 +4,7 @@ import { SPELLS, WEATHER, WEEKDAYS_LONG, dateOf, MONTHS, weekdayOf } from '../si
 import { GOALS, demandOf } from '../sim/model';
 import { TOWN_GOALS, ctxOf, levelOf, loanLimit, type Action, type GameState } from '../state';
 import { ksh, kshSigned } from '../money';
+import { countryDef } from '../sim/region';
 import { Dialog } from '../components/Page';
 import { Avatar, NEEMA } from '../components/Avatar';
 import { Btn, E, Stars, Tile } from '../components/ui';
@@ -77,7 +78,7 @@ export function ReportDialog({ s, dispatch }: { s: GameState; dispatch: Dispatch
         Day {r.day} closed <Stars value={stars} max={3} size={16} />
       </p>
       <div className="grid-4" style={{ marginTop: 8 }}>
-        <Tile label="Profit today" value={kshSigned(r.profit)} tone={r.profit >= 0 ? 'good' : 'bad'} sub={r.profit >= 0 ? 'Every shilling counts' : 'Read the advice below'} />
+        <Tile label="Profit today" value={kshSigned(r.profit)} tone={r.profit >= 0 ? 'good' : 'bad'} sub={r.profit >= 0 ? `Every ${countryDef().money.coin} counts` : 'Read the advice below'} />
         <Tile label="Customers served" value={served} sub={lost ? `${lost} gave up on a queue` : 'Nobody turned away'} tone={lost > served * 0.15 ? 'bad' : undefined} />
         <Tile label="Cash now" value={ksh(r.cashAfter)} sub={`${kshSigned(r.cashAfter - r.cashBefore)} today${r.loanPaid ? ` · loan ${ksh(r.loanPaid)}` : ''}`} tone={r.cashAfter < 0 ? 'bad' : 'yellow'} />
         <Tile label="Stars earned" value={newStars ? `+${newStars} ★` : '—'} sub={r.levelAfter > r.levelBefore ? `Town level ${r.levelAfter}!` : `Town level ${r.levelAfter}`} tone={newStars ? 'good' : undefined} />
