@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { ADS, BIZ, BIZ_IDS, bizDef, productOf, upgradeOf, type BizId } from './sim/catalog';
 import { dateText } from './sim/calendar';
-import { addStock, dayCtx, emptyCounter, newBiz, priceOf, runDay, starsOf, suggestedStock, thriving, townLevel, wholesale, type BizState, type DayRecord, type GoalId } from './sim/model';
+import { addStock, boostsOf, dayCtx, emptyCounter, newBiz, priceOf, runDay, starsOf, suggestedStock, thriving, townLevel, wholesale, type BizState, type DayRecord, type GoalId } from './sim/model';
 import { ksh } from './money';
 import type { SfxKind } from './sfx';
 
@@ -140,7 +140,7 @@ export const initialState = (): GameState => ({
 
 /* ---------------- the town's own goals ---------------- */
 
-export type TownGoalId = 'two' | 'five' | 'loan' | 'lakh' | 'bigday' | 'loved3' | 'thriving' | 'all' | 'million' | 'tycoon';
+export type TownGoalId = 'two' | 'five' | 'loan' | 'lakh' | 'bigday' | 'loved3' | 'climate' | 'thriving' | 'all' | 'million' | 'tycoon';
 export const TOWN_GOALS: { id: TownGoalId; emoji: string; name: string; line: string }[] = [
   { id: 'two', emoji: '🏪', name: 'Second business', line: 'Open a second business' },
   { id: 'loan', emoji: '🤝', name: 'Debt free', line: 'Repay a SACCO loan in full' },
@@ -148,6 +148,7 @@ export const TOWN_GOALS: { id: TownGoalId; emoji: string; name: string; line: st
   { id: 'lakh', emoji: '💰', name: 'KSh 100,000', line: 'Have KSh 100,000 in the bank' },
   { id: 'bigday', emoji: '📈', name: 'A big day', line: 'Make KSh 20,000 profit in one day' },
   { id: 'loved3', emoji: '❤️', name: 'Town favourite', line: 'Three businesses with a 4-star reputation' },
+  { id: 'climate', emoji: '🌍', name: 'Climate ready', line: 'Three businesses ready for dry spells or floods: solar, their own water, drainage or a farm co-op' },
   { id: 'thriving', emoji: '🌟', name: 'All thriving', line: 'Four or more businesses open, every one with 3 stars or more' },
   { id: 'all', emoji: '🏙️', name: 'The whole street', line: 'Open all twelve businesses' },
   { id: 'million', emoji: '🏦', name: 'Millionaire', line: 'Have KSh 1,000,000 in the bank' },
@@ -160,6 +161,12 @@ export const ctxOf = (s: GameState) => dayCtx(s.seed, s.day, openIds(s));
 export const totalStars = (s: GameState) => BIZ_IDS.reduce((a, id) => a + starsOf(s.biz[id]), 0);
 export const levelOf = (s: GameState) => townLevel(totalStars(s));
 
+/** A business ready for the climate season: solar, its own water, drainage or a farm co-op. */
+export const climateReady = (id: BizId, b: BizState) => {
+  const x = boostsOf(bizDef(id), b);
+  return x.solar || x.water || x.flood || x.steady;
+};
+
 function townGoalsOf(s: GameState): TownGoalId[] {
   const got = new Set(s.townGoals);
   const open = openIds(s);
@@ -171,6 +178,7 @@ function townGoalsOf(s: GameState): TownGoalId[] {
   if (s.cash >= 1_000_000) got.add('million');
   if (s.bestDay >= 20_000) got.add('bigday');
   if (open.filter(id => s.biz[id].rep >= 4).length >= 3) got.add('loved3');
+  if (open.filter(id => climateReady(id, s.biz[id])).length >= 3) got.add('climate');
   if (open.length >= 4 && open.every(id => thriving(s.biz[id]))) got.add('thriving');
   if (open.length >= BIZ.length && open.every(id => s.biz[id].goals.length >= 5)) got.add('tycoon');
   return TOWN_GOALS.map(g => g.id).filter(id => got.has(id));
@@ -286,7 +294,7 @@ function play(s: GameState, a: Action): GameState {
       const p = productOf(a.id, a.pid);
       const b = s.biz[a.id];
       if (!p.goods || a.n <= 0) return s;
-      const unit = wholesale(ctxOf(s), a.id, p);
+      const unit = wholesale(ctxOf(s), a.id, p, b);
       const n = Math.min(a.n, Math.floor(s.cash / unit));
       if (n <= 0) return { ...s, toast: toast('Not enough cash to buy stock.') };
       const cost = Math.round(n * unit);
@@ -303,7 +311,7 @@ function play(s: GameState, a: Action): GameState {
       for (const p of def.products) {
         const n0 = want[p.id] ?? 0;
         if (!p.goods || n0 <= 0) continue;
-        const unit = wholesale(ctx, a.id, p);
+        const unit = wholesale(ctx, a.id, p, b);
         const n = Math.min(n0, Math.floor(cash / unit));
         if (n < n0) short = true;
         if (n <= 0) continue;

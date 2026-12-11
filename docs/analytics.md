@@ -50,7 +50,7 @@ The steps, in order: `name_owner`, `read_story`, `first_stock`, `first_customer`
 | `team_changed` | workers or wages are changed | `business_id`, `setting`, `value` |
 | `ads_changed` | the ads level is changed | `business_id`, `level` |
 | `upgrade_bought` | an upgrade is bought | `business_id`, `upgrade_id`, `cost` |
-| `day_closed` | every day played | `profit`, `cash_after`, `businesses_open`, `losing_businesses`, `customers_served`, `loan_owed`, `town_level`, `stars` |
+| `day_closed` | every day played | `profit`, `cash_after`, `businesses_open`, `losing_businesses`, `customers_served`, `loan_owed`, `town_level`, `stars`, `climate` (`none`, `drought` or `flood`), `climate_ready` (businesses ready for dry spells or floods) |
 | `business_star_earned` | a business earns a star | `business_id`, `goal_id`, `stars` |
 | `town_level_reached` | the town reaches a new level | `town_level` |
 | `town_goal_earned` | a town goal is earned | `goal_id` |

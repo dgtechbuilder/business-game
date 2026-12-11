@@ -36,7 +36,7 @@ function play(def, style, seed = 7, days = 60) {
         if (!p.goods) continue;
         const n = style === 'careless' ? Math.ceil((want[p.id] + 1) * 2) : want[p.id];
         if (n > 0) {
-          const unit = wholesale(ctx, def.id, p);
+          const unit = wholesale(ctx, def.id, p, b);
           b = addStock(b, p.id, n, unit);
           spent += n * unit;
         }

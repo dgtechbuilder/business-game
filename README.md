@@ -141,6 +141,17 @@ a KSh 20,000 day, three 4-star businesses, every business thriving, all twelve o
 - **Events** (worked out from the game's seed and the day, so a reload never changes them): power cuts, fuel price
   rises for four days, matatu strikes, big orders (a harambee, a wedding, the football club's cup), the county
   inspector (well-run businesses pass and gain trust, the rest are fined), thieves, and a rival opening nearby.
+- **The climate season** (`spellOf` in [`src/sim/calendar.ts`](src/sim/calendar.ts)). In the dry months (January,
+  February, June to September) the rains can fail for one to two weeks; in the rainy months a storm can flood the
+  roads for two or three days, with a warning in the paper the day before. A **dry spell** makes vegetables and maize
+  about 35% dearer at the market, rations water (the kibanda, kinyozi, nyama choma and car wash buy it by the
+  jerrycan; the car wash can wash fewer cars) and sends a few more people to the duka for cold drinks. A **flood**
+  keeps most of the town at home (the bodas get through and stalled cars need the garage) and spoils a quarter of the
+  produce left overnight in a stall without drainage. Shangazi Neema says what each one costs and what fixes it.
+- **Climate upgrades** that pay back: a *drip-irrigated farm co-op* (Mama Mboga, the posho mill) keeps produce at the
+  usual price in a dry spell; a *rainwater tank* (kibanda, kinyozi, nyama choma) and the car wash's own tank end the
+  rationing; a *raised floor & drainage* (Mama Mboga, kibanda, fashion, posho mill, supermarket) keeps the stock dry
+  in a flood. Solar counts too. **Climate ready**, a town goal, asks for three businesses ready for either.
 - **The SACCO** lends to grow: up to KSh 50,000 plus 40% of what the open businesses cost, repaid with 10% over 20
   days at the close of each day. Repaying early costs nothing extra. Cash below zero is an overdraft at 2% a day.
 - **The wallet** keeps every payment in and out, and the books of every business side by side.
@@ -319,6 +330,10 @@ docs/                      screenshots for this README; analytics.md, every anal
   thanks stops every event).
 - **`tests/analytics-rules.spec.ts`**, no browser: the events each change of state sends, in order, and that a
   refused action (not enough cash) sends nothing.
+- **`tests/climate.spec.ts`**: dry spells and floods come from the seed and stay the same whichever day asks; the paper
+  names them and warns of a flood the day before; produce is dearer in a dry spell unless the stall buys from the
+  co-op; the car wash is rationed without its tank; floodwater spoils stock without drainage; the climate upgrades
+  pay back over a season; and, in Chromium, the paper and the stall's upgrades in a dry spell.
 - **`tests/sim.spec.ts`**, no browser: every business makes money over two weeks when stocked and fairly priced; empty
   shelves sell nothing and the advice says so; prices far above fair cost stars; the goals are earned; the same day
   always computes the same.

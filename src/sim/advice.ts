@@ -2,7 +2,7 @@
    page that fixes it. This is how the game teaches: every number that cost the player money gets a plain sentence. */
 
 import { ADS, bizDef, type BizId } from './catalog';
-import { boostsOf, demandOf, priceOf, type BizState, type DayCtx } from './model';
+import { FARM_GOODS, WATER_USERS, boostsOf, demandOf, priceOf, type BizState, type DayCtx } from './model';
 import { ksh } from '../money';
 
 export type AdviceTab = 'today' | 'stock' | 'prices' | 'team' | 'upgrades' | 'books';
@@ -40,8 +40,25 @@ export function adviceFor(id: BizId, b: BizState, ctx: DayCtx): Advice[] {
     if (n.kind === 'thief' && n.biz === id && goods.length && !boosts.security) out.push({ tone: 'bad', text: 'Thieves are about tonight. Keep less stock overnight, or get an askari.', tab: 'upgrades' });
     if (n.kind === 'blackout' && def.needsPower && !boosts.power) out.push({ tone: 'bad', text: 'Power cut today: the team works at half speed. A generator or solar keeps you going.', tab: 'upgrades' });
   }
-  if (ctx.weather === 'rain' && def.rain <= 0.85) out.push({ tone: 'info', text: 'Rain today: fewer customers. Keep stock and the team lean.' });
-  if (ctx.weather === 'rain' && def.rain >= 1.1) out.push({ tone: 'good', text: 'Rain today: good for you! Expect more customers.' });
+  // the climate season: a dry spell or a flood, and what pays back against it
+  const drought = ctx.spell?.kind === 'drought';
+  const floodSoon = ctx.spell?.kind === 'flood' || ctx.news.some(n => n.kind === 'floodWarning');
+  const farm = goods.filter(p => FARM_GOODS.has(p.id));
+  if (drought && farm.length) {
+    const coop = def.upgrades.find(u => u.steady);
+    if (boosts.steady) out.push({ tone: 'good', text: 'Dry spell: your farm co-op keeps produce at the usual price while the market is dear.' });
+    else out.push({ tone: 'bad', text: `Dry spell: ${list(farm.map(p => p.name.toLowerCase()))} cost more at the market. Buy only what sells${coop ? `, or sign up with the ${coop.name.toLowerCase()}` : ''}.`, tab: coop ? 'upgrades' : 'stock' });
+  }
+  if (drought && WATER_USERS.has(id) && !boosts.water) {
+    const tank = def.upgrades.find(u => u.water);
+    out.push({ tone: 'bad', text: `Dry spell: water is rationed and bought by the jerrycan${id === 'carwash' ? ', so you can wash fewer cars' : ''}.${tank ? ` The ${tank.name.toLowerCase()} pays for itself.` : ''}`, tab: tank ? 'upgrades' : undefined });
+  }
+  if (floodSoon && goods.some(p => (p.spoil ?? 0) > 0) && !boosts.flood) {
+    const drain = def.upgrades.find(u => u.flood);
+    out.push({ tone: 'bad', text: `Floods ${ctx.spell?.kind === 'flood' ? 'tonight' : 'tomorrow'}: water gets into the stall and spoils stock left overnight. Keep stock low${drain ? `, or build the ${drain.name.toLowerCase()}` : ''}.`, tab: drain ? 'upgrades' : 'stock' });
+  }
+  if (ctx.weather === 'rain' && ctx.spell?.kind !== 'flood' && def.rain <= 0.85) out.push({ tone: 'info', text: 'Rain today: fewer customers. Keep stock and the team lean.' });
+  if (ctx.weather === 'rain' && ctx.spell?.kind !== 'flood' && def.rain >= 1.1) out.push({ tone: 'good', text: 'Rain today: good for you! Expect more customers.' });
   if (ctx.rival?.biz === id) out.push({ tone: 'bad', text: 'A rival opened nearby this week. Good service and fair prices keep your regulars.', tab: 'prices' });
 
   // yesterday
