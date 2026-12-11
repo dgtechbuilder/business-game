@@ -26,6 +26,7 @@ has seen a few screens and been asked, and nothing after **No thanks**. No names
 | `session_ended` | the game is closed or hidden (sent at once) | `session_seconds`, `last_screen`, `screens_viewed`, `phase` |
 | `screen_viewed` | every screen | `screen` (welcome, story, town, business_today, business_stock, counter, plot_for_sale, wallet_loan, goals_town, settings, report, news…), `business_id`, `path` |
 | `app_installed` | added to the home screen | `how` |
+| `day_shared` | Share my day on the report | `how` (shared, downloaded, cancelled, failed), `day` |
 | `offline_download` | the whole game is kept on the phone | `kept`, `total`, `ready` |
 
 ## The guided first day

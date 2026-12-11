@@ -130,6 +130,11 @@ opens the bigger plots. Town goals add the long game: a second business, debt fr
 a KSh 20,000 day, three 4-star businesses, every business thriving, all twelve open, a million shillings, and
 **Biashara tycoon**: every business a five-star success.
 
+**Share my day** on the report turns the closed day into a square picture (the town, the day's profit, customers
+served, cash and the three best businesses, "Can you run a better town?") and opens the phone's share sheet with a
+line of text and the game's link, so a player can send it on WhatsApp or post it. The player picks where it goes;
+where a browser can't share files, the picture downloads instead ([`src/share/shareCard.ts`](src/share/shareCard.ts)).
+
 ![The day's report](docs/report.webp)
 
 ## The town: news, weather, the SACCO
@@ -344,6 +349,8 @@ docs/                      screenshots for this README; analytics.md, every anal
 - **`tests/region.spec.ts`**: Kenya stays exactly as it was; the money follows the country (with cents for cedis and
   rand); each country keeps its own holidays; the local names, and a move back restores the Kenyan ones; and, in
   Chromium, moving the town to Nigeria in Settings shows naira and the Suya Spot, and stays after a reload.
+- **`tests/share.spec.ts`**: Share my day sends a 1080 × 1080 picture, the day in words and the game's link (with no
+  screen or query in it); where files can't be shared, the picture downloads.
 - **`tests/sim.spec.ts`**, no browser: every business makes money over two weeks when stocked and fairly priced; empty
   shelves sell nothing and the advice says so; prices far above fair cost stars; the goals are earned; the same day
   always computes the same.
