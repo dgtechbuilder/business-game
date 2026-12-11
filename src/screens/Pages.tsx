@@ -3,6 +3,7 @@ import { BIZ, bizDef } from '../sim/catalog';
 import { GOALS, profitOver, starsForLevel, starsOf } from '../sim/model';
 import { LOAN_DAYS, LOAN_RATE, OVERDRAFT_FEE, TOWN_GOALS, levelOf, loanLimit, totalStars, type Action, type GameState, type GoalsTab, type WalletTab } from '../state';
 import { ksh, kshSigned, num } from '../money';
+import { COUNTRIES, COUNTRY_IDS, countryDef } from '../sim/region';
 import { Dialog, Page } from '../components/Page';
 import { Avatar, LOOKS, NEEMA } from '../components/Avatar';
 import { Btn, E, Meter, Stars, Switch, Tile } from '../components/ui';
@@ -34,7 +35,7 @@ function Cash({ s }: { s: GameState }) {
   return (
     <div className="col" style={{ gap: 8 }}>
       <div className="grid-3">
-        <Tile label="Cash" value={ksh(s.cash)} tone={s.cash < 0 ? 'bad' : 'yellow'} sub={s.cash < 0 ? `Overdrawn: ${Math.round(OVERDRAFT_FEE * 100)}% fee a day` : 'Your M-Pesa and the till'} />
+        <Tile label="Cash" value={ksh(s.cash)} tone={s.cash < 0 ? 'bad' : 'yellow'} sub={s.cash < 0 ? `Overdrawn: ${Math.round(OVERDRAFT_FEE * 100)}% fee a day` : `Your ${countryDef().wallet} and the till`} />
         <Tile label="Moved today" value={kshSigned(today)} sub="Stock, upgrades, the counter" />
         <Tile label="Best day" value={ksh(s.bestDay)} sub="Profit, every business together" />
       </div>
@@ -315,6 +316,24 @@ export function SettingsPage({ s, dispatch }: { s: GameState; dispatch: Dispatch
               <Switch on={s.settings[k]} onChange={v => dispatch({ type: 'setting', key: k, value: v })} label={label} />
             </div>
           ))}
+          <p className="section-title" style={{ marginTop: 6 }}>
+            Where the town is
+          </p>
+          <div className="row" role="radiogroup" aria-label="Country" style={{ flexWrap: 'wrap', gap: 5 }}>
+            {COUNTRY_IDS.map(c => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={s.settings.country === c}
+                aria-label={COUNTRIES[c].name}
+                className={`country-btn${s.settings.country === c ? ' is-on' : ''}`}
+                onClick={() => s.settings.country !== c && (dispatch({ type: 'country', country: c }), dispatch({ type: 'toast', text: `Moved to ${COUNTRIES[c].name}: prices in ${COUNTRIES[c].money.code}.` }))}
+              >
+                <span aria-hidden="true">{COUNTRIES[c].flag}</span> {COUNTRIES[c].money.code}
+              </button>
+            ))}
+          </div>
           <p className="section-title" style={{ marginTop: 6 }}>
             Start again
           </p>

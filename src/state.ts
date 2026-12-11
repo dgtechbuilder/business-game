@@ -6,6 +6,7 @@ import { ADS, BIZ, BIZ_IDS, bizDef, productOf, upgradeOf, type BizId } from './s
 import { dateText } from './sim/calendar';
 import { addStock, boostsOf, dayCtx, emptyCounter, newBiz, priceOf, runDay, starsOf, suggestedStock, thriving, townLevel, wholesale, type BizState, type DayRecord, type GoalId } from './sim/model';
 import { ksh } from './money';
+import { detectCountry, isCountry, setCountry, type Country } from './sim/region';
 import type { SfxKind } from './sfx';
 
 /* ---------------- screens ---------------- */
@@ -76,6 +77,8 @@ export interface Settings {
   sound: boolean;
   music: boolean;
   reduceMotion: boolean;
+  /** where the town is: the money shown, the holidays and the local names (sim/region.ts) */
+  country: Country;
 }
 
 export interface GameState {
@@ -109,7 +112,7 @@ export const START_CASH = 20000;
 /** customers the player can serve at one business's counter in a day */
 export const COUNTER_MAX = 6;
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, music: true, reduceMotion: false };
+export const DEFAULT_SETTINGS: Settings = { sound: true, music: true, reduceMotion: false, country: detectCountry() };
 
 function freshTown(): Record<BizId, BizState> {
   return Object.fromEntries(BIZ.map(d => [d.id, newBiz(d, d.id === 'mboga', 1)])) as Record<BizId, BizState>;
@@ -145,13 +148,13 @@ export const TOWN_GOALS: { id: TownGoalId; emoji: string; name: string; line: st
   { id: 'two', emoji: '🏪', name: 'Second business', line: 'Open a second business' },
   { id: 'loan', emoji: '🤝', name: 'Debt free', line: 'Repay a SACCO loan in full' },
   { id: 'five', emoji: '🏘️', name: 'Five on the street', line: 'Have five businesses open' },
-  { id: 'lakh', emoji: '💰', name: 'KSh 100,000', line: 'Have KSh 100,000 in the bank' },
-  { id: 'bigday', emoji: '📈', name: 'A big day', line: 'Make KSh 20,000 profit in one day' },
+  { id: 'lakh', emoji: '💰', get name() { return ksh(100_000); }, get line() { return `Have ${ksh(100_000)} in the bank`; } },
+  { id: 'bigday', emoji: '📈', name: 'A big day', get line() { return `Make ${ksh(20_000)} profit in one day`; } },
   { id: 'loved3', emoji: '❤️', name: 'Town favourite', line: 'Three businesses with a 4-star reputation' },
   { id: 'climate', emoji: '🌍', name: 'Climate ready', line: 'Three businesses ready for dry spells or floods: solar, their own water, drainage or a farm co-op' },
   { id: 'thriving', emoji: '🌟', name: 'All thriving', line: 'Four or more businesses open, every one with 3 stars or more' },
   { id: 'all', emoji: '🏙️', name: 'The whole street', line: 'Open all twelve businesses' },
-  { id: 'million', emoji: '🏦', name: 'Millionaire', line: 'Have KSh 1,000,000 in the bank' },
+  { id: 'million', emoji: '🏦', name: 'Millionaire', get line() { return `Have ${ksh(1_000_000)} in the bank`; } },
   { id: 'tycoon', emoji: '👑', name: 'Biashara tycoon', line: 'Every business a success: all five stars' },
 ];
 
@@ -223,7 +226,8 @@ export type Action =
   | { type: 'newsDone' }
   | { type: 'takeLoan'; amount: number }
   | { type: 'repayLoan' }
-  | { type: 'setting'; key: keyof Settings; value: boolean }
+  | { type: 'setting'; key: Exclude<keyof Settings, 'country'>; value: boolean }
+  | { type: 'country'; country: Country }
   | { type: 'rename'; name: string; look: number }
   | { type: 'toast'; text: string }
   | { type: 'reset' }
@@ -263,6 +267,10 @@ export function reducer(s: GameState, a: Action): GameState {
       return { ...s, toast: toast(a.text) };
     case 'setting':
       return { ...s, settings: { ...s.settings, [a.key]: a.value } };
+    case 'country':
+      if (!isCountry(a.country)) return s;
+      setCountry(a.country);
+      return { ...s, settings: { ...s.settings, country: a.country } };
     case 'reset':
       return { ...initialState(), settings: s.settings };
     case 'devSet':
@@ -520,6 +528,7 @@ const TRANSIENT: (keyof GameState)[] = ['toast', 'sfx', 'under'];
 
 function load(): GameState {
   const saved = loadSaved();
+  setCountry(saved.settings.country);
   const s = window.location.hash ? routeTo(saved, window.location.hash) : saved;
   return s;
 }
@@ -533,7 +542,9 @@ function loadSaved(): GameState {
     if (saved.v !== 1) return fresh;
     const biz = { ...fresh.biz };
     for (const id of BIZ_IDS) if (saved.biz?.[id]) biz[id] = { ...newBiz(bizDef(id)), ...saved.biz[id] };
-    return { ...fresh, ...saved, biz, settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) }, toast: null, sfx: null, under: null } as GameState;
+    const settings = { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) };
+    if (!isCountry(settings.country)) settings.country = DEFAULT_SETTINGS.country;
+    return { ...fresh, ...saved, biz, settings, toast: null, sfx: null, under: null } as GameState;
   } catch {
     return fresh;
   }

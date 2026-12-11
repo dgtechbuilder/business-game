@@ -152,6 +152,13 @@ a KSh 20,000 day, three 4-star businesses, every business thriving, all twelve o
   usual price in a dry spell; a *rainwater tank* (kibanda, kinyozi, nyama choma) and the car wash's own tank end the
   rationing; a *raised floor & drainage* (Mama Mboga, kibanda, fashion, posho mill, supermarket) keeps the stock dry
   in a flood. Solar counts too. **Climate ready**, a town goal, asks for three businesses ready for either.
+- **Pan-African towns** ([`src/sim/region.ts`](src/sim/region.ts)). Settings → *Where the town is* moves the town to
+  Kenya, Tanzania, Uganda, Nigeria, Ghana or South Africa; the first guess comes from the phone's time zone. The move
+  changes the money on screen (KSh, TSh, USh, ₦, GH₵, R, converted from shillings at a rounded game rate), the public
+  holidays the town keeps (Saba Saba, Martyrs' Day, Democracy Day, Founders' Day, Heritage Day…) and the local names:
+  the nyama choma joint is a Suya Spot in Nigeria, a Chichinga Spot in Ghana and a Shisanyama in South Africa; the
+  bodas are okadas; the M-money agent is a POS agent or a MoMo agent; sukuma is ugu, kontomire or morogo. The
+  simulation itself still counts Kenyan shillings, so a business earns the same wherever the town is.
 - **The SACCO** lends to grow: up to KSh 50,000 plus 40% of what the open businesses cost, repaid with 10% over 20
   days at the close of each day. Repaying early costs nothing extra. Cash below zero is an overdraft at 2% a day.
 - **The wallet** keeps every payment in and out, and the books of every business side by side.
@@ -334,6 +341,9 @@ docs/                      screenshots for this README; analytics.md, every anal
   names them and warns of a flood the day before; produce is dearer in a dry spell unless the stall buys from the
   co-op; the car wash is rationed without its tank; floodwater spoils stock without drainage; the climate upgrades
   pay back over a season; and, in Chromium, the paper and the stall's upgrades in a dry spell.
+- **`tests/region.spec.ts`**: Kenya stays exactly as it was; the money follows the country (with cents for cedis and
+  rand); each country keeps its own holidays; the local names, and a move back restores the Kenyan ones; and, in
+  Chromium, moving the town to Nigeria in Settings shows naira and the Suya Spot, and stays after a reload.
 - **`tests/sim.spec.ts`**, no browser: every business makes money over two weeks when stocked and fairly priced; empty
   shelves sell nothing and the advice says so; prices far above fair cost stars; the goals are earned; the same day
   always computes the same.

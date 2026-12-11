@@ -15,6 +15,7 @@ has seen a few screens and been asked, and nothing after **No thanks**. No names
 | `device_type` | `mobile`, `tablet` or `desktop` |
 | `browser` | Chrome, Safari, Samsung Internet, Opera, Firefox, Edge… |
 | `day`, `town_level`, `businesses_open` | where the player is in the game |
+| `country` | where the town is: `KE`, `TZ`, `UG`, `NG`, `GH` or `ZA` |
 
 ## The visit
 
@@ -57,6 +58,7 @@ The steps, in order: `name_owner`, `read_story`, `first_stock`, `first_customer`
 | `loan_taken` | a SACCO loan is taken | `amount`, `owed` |
 | `loan_repaid` | a SACCO loan is paid off | `early` |
 | `setting_changed` | a setting is changed | `setting`, `value` |
+| `country_changed` | the town is moved in Settings | `from`, `to`, `day` |
 | `game_restarted` | the game is started again | `day_reached`, `businesses_open`, `town_level`, `cash` |
 
 ## Testing
