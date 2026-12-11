@@ -1,6 +1,6 @@
 import { useMemo, type Dispatch } from 'react';
 import { BIZ, bizDef, type BizId } from '../sim/catalog';
-import { WEATHER, WEEKDAYS_LONG, dateOf, MONTHS, weekdayOf } from '../sim/calendar';
+import { SPELLS, WEATHER, WEEKDAYS_LONG, dateOf, MONTHS, weekdayOf } from '../sim/calendar';
 import { GOALS, demandOf } from '../sim/model';
 import { TOWN_GOALS, ctxOf, levelOf, loanLimit, type Action, type GameState } from '../state';
 import { ksh, kshSigned } from '../money';
@@ -173,6 +173,11 @@ export function NewsDialog({ s, dispatch }: { s: GameState; dispatch: Dispatch<A
         <div className="col" style={{ width: 150, alignItems: 'center', gap: 2, padding: 8, borderRadius: 14, background: 'var(--navy)', color: '#fff' }}>
           <E size={34}>{w.emoji}</E>
           <b style={{ fontSize: 13 }}>{w.name}</b>
+          {ctx.spell && (
+            <span className="spell-tag" data-spell={ctx.spell.kind} style={{ fontSize: 10, fontWeight: 700, padding: '1px 8px', borderRadius: 99, background: ctx.spell.kind === 'drought' ? '#d8955c' : '#1552b8' }}>
+              {SPELLS[ctx.spell.kind].emoji} {SPELLS[ctx.spell.kind].name}
+            </span>
+          )}
           <span style={{ fontSize: 10, color: 'var(--yellow)' }}>
             {WEEKDAYS_LONG[weekdayOf(s.day)]} {date.getUTCDate()} {MONTHS[date.getUTCMonth()]}
           </span>

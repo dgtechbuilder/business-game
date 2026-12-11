@@ -130,7 +130,7 @@ function Stock({ def, b, s, ctx, dispatch }: P & { s: GameState }) {
   const services = def.products.filter(p => !p.goods);
   const d = demandOf(def, b, ctx);
   const served = Math.min(1, d.capacity / Math.max(1, d.customers));
-  const totalSuggested = goods.reduce((a, p) => a + (want[p.id] ?? 0) * wholesale(ctx, def.id, p), 0);
+  const totalSuggested = goods.reduce((a, p) => a + (want[p.id] ?? 0) * wholesale(ctx, def.id, p, b), 0);
   const [amount, setAmount] = useState<Record<string, number>>({});
   return (
     <div className="col" style={{ gap: 6 }}>
@@ -157,7 +157,7 @@ function Stock({ def, b, s, ctx, dispatch }: P & { s: GameState }) {
             </thead>
             <tbody>
               {goods.map(p => {
-                const unit = wholesale(ctx, def.id, p);
+                const unit = wholesale(ctx, def.id, p, b);
                 const n = amount[p.id] ?? Math.max(1, want[p.id] || Math.ceil(p.per * 5));
                 const step = n >= 50 ? 10 : n >= 10 ? 5 : 1;
                 const move = unit / p.cost - 1;
@@ -364,7 +364,7 @@ function Upgrades({ def, b, s, dispatch }: { def: BizDef; b: BizState; s: GameSt
       <div className="grid-3">
         {def.upgrades.map(u => {
           const owned = b.upgrades.includes(u.id);
-          const fx = [u.cap && `+${Math.round(u.cap * 100)}% served`, u.footfall && `+${Math.round(u.footfall * 100)}% people`, u.quality && `+${u.quality.toFixed(2)} ★ service`, u.keep && `${Math.round(u.keep * 100)}% less goes off`, u.power && 'works in blackouts', u.security && 'stops thieves', u.manager && 'auto-stocks', u.daily && (u.daily > 0 ? `${ksh(u.daily)}/day to run` : `saves ${ksh(-u.daily)}/day`)].filter(Boolean);
+          const fx = [u.cap && `+${Math.round(u.cap * 100)}% served`, u.footfall && `+${Math.round(u.footfall * 100)}% people`, u.quality && `+${u.quality.toFixed(2)} ★ service`, u.keep && `${Math.round(u.keep * 100)}% less goes off`, u.power && 'works in blackouts', u.security && 'stops thieves', u.manager && 'auto-stocks', u.water && 'no water rationing', u.flood && 'flood-proof stock', u.steady && 'steady prices in a dry spell', u.daily && (u.daily > 0 ? `${ksh(u.daily)}/day to run` : `saves ${ksh(-u.daily)}/day`)].filter(Boolean);
           return (
             <div key={u.id} className={`upg${owned ? ' is-owned' : ''}`}>
               <div className="upg-top">

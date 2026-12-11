@@ -53,6 +53,12 @@ export interface Upgrade {
   manager?: boolean;
   /** an extra running cost a day once installed */
   daily?: number;
+  /** its own water: no rationing surcharge in a dry spell, and car washes keep washing */
+  water?: boolean;
+  /** raised floor and drainage: floodwater does not spoil the stock */
+  flood?: boolean;
+  /** buys from a drip-irrigated farm co-op: produce prices stay steady in a dry spell */
+  steady?: boolean;
 }
 
 export interface BizDef {
@@ -103,6 +109,10 @@ const solar = (cost: number): Upgrade => ({ id: 'solar', name: 'Solar panels & b
 const training = (cost: number): Upgrade => ({ id: 'training', name: 'Customer care training', emoji: '🎓', cost, does: 'Friendlier, faster service', quality: 0.35, cap: 0.1 });
 const manager = (cost: number, daily: number): Upgrade => ({ id: 'manager', name: 'Hire a manager', emoji: '🧑🏾‍💼', cost, does: 'Buys stock each morning and serves the counter', manager: true, quality: 0.1, daily });
 const askari = (cost: number): Upgrade => ({ id: 'askari', name: 'Night askari & grille', emoji: '💂🏾', cost, does: 'Stock safe from thieves', security: true, daily: 80 });
+/* climate upgrades: each pays back through dry spells and floods (the climate season, sim/calendar.ts) */
+const raintank = (cost: number): Upgrade => ({ id: 'raintank', name: 'Rainwater tank & gutters', emoji: '🛢️', cost, does: 'Own water: no rationing in a dry spell', water: true, daily: -40 });
+const drainage = (cost: number): Upgrade => ({ id: 'drainage', name: 'Raised floor & drainage', emoji: '🧱', cost, does: 'Floodwater can’t spoil the stock', flood: true, keep: 0.1 });
+const coop = (cost: number): Upgrade => ({ id: 'coop', name: 'Drip-irrigated farm co-op', emoji: '💧', cost, does: 'Steady produce prices in a dry spell', steady: true, quality: 0.1 });
 
 export const BIZ: BizDef[] = [
   {
@@ -137,6 +147,8 @@ export const BIZ: BizDef[] = [
       { id: 'scale', name: 'Weighing scale', emoji: '⚖️', cost: 3500, does: 'Fair measures: trusted by the town', quality: 0.3 },
       { id: 'coolbox', name: 'Evaporative cooler (zeer pot)', emoji: '🏺', cost: 6000, does: 'Half as much goes off overnight', keep: 0.5 },
       { id: 'mpesaTill', name: 'Lipa na M-Pesa till', emoji: '📲', cost: 1500, does: 'Customers pay by phone: more sales', footfall: 0.08 },
+      coop(4000),
+      drainage(3000),
       training(3000),
       manager(8000, 350),
     ],
@@ -174,6 +186,8 @@ export const BIZ: BizDef[] = [
       { id: 'gasjiko', name: 'Gas cooker (jiko)', emoji: '🔥', cost: 9000, does: 'Cooks faster than charcoal', cap: 0.3 },
       { id: 'fridge', name: 'Solar fridge', emoji: '🧊', cost: 18000, does: 'Leftovers keep for tomorrow', keep: 0.55 },
       { id: 'hygiene', name: 'Tiles, sink & health certificate', emoji: '🧼', cost: 12000, does: 'Clean kitchen, passes inspection', quality: 0.4 },
+      raintank(8000),
+      drainage(5000),
       training(4000),
       manager(10000, 450),
     ],
@@ -212,6 +226,7 @@ export const BIZ: BizDef[] = [
       { id: 'sterilizer', name: 'UV steriliser', emoji: '🧫', cost: 7000, does: 'Clean tools: trusted, passes inspection', quality: 0.35 },
       { id: 'tv', name: 'TV with the football on', emoji: '📺', cost: 15000, does: 'People wait happily, and come back', quality: 0.25, footfall: 0.08 },
       solar(30000),
+      raintank(8000),
       training(5000),
       manager(12000, 500),
     ],
@@ -246,7 +261,7 @@ export const BIZ: BizDef[] = [
     ],
     upgrades: [
       { id: 'washer', name: 'Pressure washer', emoji: '💦', cost: 25000, does: 'Each car takes half the time', cap: 0.5, daily: 50 },
-      { id: 'tank', name: 'Water tank & borehole hook-up', emoji: '🛢️', cost: 18000, does: 'Water is cheaper, never runs out', quality: 0.15, daily: -150 },
+      { id: 'tank', name: 'Water tank & borehole hook-up', emoji: '🛢️', cost: 18000, does: 'Water is cheaper, never runs out', quality: 0.15, daily: -150, water: true },
       { id: 'vacuum', name: 'Vacuum cleaner', emoji: '🌀', cost: 9000, does: 'Spotless insides: happier drivers', quality: 0.3 },
       { id: 'shade', name: 'Shade & waiting bench', emoji: '⛱️', cost: 6000, does: 'Drivers wait and come back', footfall: 0.12 },
       training(5000),
@@ -287,6 +302,7 @@ export const BIZ: BizDef[] = [
       { id: 'whatsapp', name: 'WhatsApp & Instagram catalogue', emoji: '📱', cost: 5000, does: 'Orders from the whole county', footfall: 0.15 },
       { id: 'mirror', name: 'Changing room & big mirror', emoji: '🪞', cost: 7000, does: 'Try it on: happier buyers', quality: 0.35 },
       askari(9000),
+      drainage(6000),
       training(6000),
       manager(14000, 550),
     ],
@@ -396,6 +412,7 @@ export const BIZ: BizDef[] = [
       { id: 'tents', name: 'Tents, tables & lights', emoji: '⛺', cost: 12000, does: 'More seats, open late', footfall: 0.15 },
       { id: 'sound', name: 'Sound system & big screen', emoji: '🔊', cost: 25000, does: 'Football nights fill up', footfall: 0.15, quality: 0.15 },
       generator(20000),
+      raintank(9000),
       training(5000),
       manager(14000, 550),
     ],
@@ -432,6 +449,8 @@ export const BIZ: BizDef[] = [
       generator(45000),
       solar(90000),
       askari(9000),
+      coop(15000),
+      drainage(10000),
       training(5000),
       manager(14000, 550),
     ],
@@ -472,6 +491,7 @@ export const BIZ: BizDef[] = [
       { id: 'loyalty', name: 'Loyalty card', emoji: '💳', cost: 25000, does: 'Regulars come back', footfall: 0.15 },
       generator(70000),
       askari(15000),
+      drainage(12000),
       training(12000),
       manager(25000, 900),
     ],

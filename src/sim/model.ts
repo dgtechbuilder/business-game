@@ -3,7 +3,7 @@
    live there. Pure functions only: the reducer (src/state.ts), the screens and scripts/sim-check.mjs all use them. */
 
 import { ADS, BIZ, WAGES, bizDef, type BizDef, type BizId, type Product } from './catalog';
-import { fuelUpOn, holidayOf, isPayday, newsOf, rivalOn, roll, schoolOpening, weatherOf, weekdayOf, type News, type Weather } from './calendar';
+import { fuelUpOn, holidayOf, isPayday, newsOf, rivalOn, roll, schoolOpening, spellOf, weatherOf, weekdayOf, type News, type Spell, type Weather } from './calendar';
 
 /* ---------------- the state of one business ---------------- */
 
@@ -104,6 +104,8 @@ export interface DayCtx {
   school: boolean;
   fuelUp: boolean;
   rival: { biz: BizId; since: number } | null;
+  /** a dry spell or a flood today (the climate season) */
+  spell: Spell | null;
 }
 
 /** The day's conditions. `open`: the businesses open today (the news is about them). */
@@ -118,6 +120,7 @@ export function dayCtx(seed: number, day: number, open?: readonly BizId[]): DayC
     school: schoolOpening(day),
     fuelUp: fuelUpOn(seed, day),
     rival: rivalOn(seed, day, open),
+    spell: spellOf(seed, day),
   };
 }
 
@@ -125,12 +128,37 @@ const HOLIDAY: Record<BizId, number> = { mboga: 1.1, kibanda: 0.8, kinyozi: 1.2,
 const SCHOOL: Partial<Record<BizId, number>> = { kitenge: 1.6, duka: 1.2, mpesa: 1.2, kinyozi: 1.15 };
 const FUEL_GOODS = new Set(['petrol', 'diesel', 'paraffin']);
 
+/* ---------------- the climate season ---------------- */
+
+/** Produce that comes off the farm: dearer at the market in a dry spell. */
+export const FARM_GOODS = new Set(['sukuma', 'tomato', 'banana', 'avocado', 'unga', 'bran']);
+/** How much dearer farm produce is in a dry spell (a co-op contract keeps the old price). */
+export const DROUGHT_PRODUCE = 1.35;
+/** Businesses that use a lot of water: rationed water in a dry spell costs more, unless they have their own. */
+export const WATER_USERS = new Set<BizId>(['carwash', 'kibanda', 'kinyozi', 'nyama']);
+/** How much more water costs a day in a dry spell, bought by the jerrycan. */
+export const DROUGHT_WATER = 1.6;
+/** Share of the stock that floodwater spoils overnight in a stall without drainage. */
+export const FLOOD_LOSS = 0.25;
+/** Who still comes to town in a flood: most people stay home; bodas get through and stalled cars need the garage. */
+const FLOOD_CROWD: Partial<Record<BizId, number>> = { boda: 1.25, garage: 1.3, mpesa: 0.85 };
+const FLOOD_DEFAULT = 0.6;
+/** In the heat of a dry spell: cold drinks sell, and nobody washes a dusty car twice. */
+const DROUGHT_CROWD: Partial<Record<BizId, number>> = { duka: 1.08, nyama: 1.05 };
+/** How much of a car wash's crowd it can still wash under water rationing, without its own water. */
+const CARWASH_RATIONED = 0.6;
+
+const isDrought = (ctx: Pick<DayCtx, 'spell'>) => ctx.spell?.kind === 'drought';
+const isFlood = (ctx: Pick<DayCtx, 'spell'>) => ctx.spell?.kind === 'flood';
+
 /** Today's wholesale price of a product: the market moves a little every day (and fuel jumps when prices rise). */
-export function wholesale(ctx: DayCtx, id: BizId, p: Product) {
-  const salt = 200 + BIZ.findIndex(b => b.id === id) * 10 + bizDef(id).products.indexOf(p);
+export function wholesale(ctx: DayCtx, id: BizId, p: Product, b?: Pick<BizState, 'upgrades'>) {
+  const salt = 200 + BIZ.findIndex(x => x.id === id) * 10 + bizDef(id).products.indexOf(p);
   const move = 0.92 + 0.16 * roll(ctx.seed, ctx.day, salt);
   const fuel = ctx.fuelUp && FUEL_GOODS.has(p.id) ? 1.08 : 1;
-  const v = p.cost * move * fuel;
+  const steady = !!b && boostsOf(bizDef(id), b).steady;
+  const dry = isDrought(ctx) && FARM_GOODS.has(p.id) && !steady ? DROUGHT_PRODUCE : 1;
+  const v = p.cost * move * fuel * dry;
   return p.cost < 20 ? Math.max(0.5, Math.round(v * 2) / 2) : Math.round(v);
 }
 
@@ -146,10 +174,13 @@ export interface Boosts {
   manager: boolean;
   daily: number;
   solar: boolean;
+  water: boolean;
+  flood: boolean;
+  steady: boolean;
 }
 
 export function boostsOf(def: BizDef, b: Pick<BizState, 'upgrades'>): Boosts {
-  const out: Boosts = { cap: 0, quality: 0, footfall: 0, keep: 0, power: false, security: false, manager: false, daily: 0, solar: false };
+  const out: Boosts = { cap: 0, quality: 0, footfall: 0, keep: 0, power: false, security: false, manager: false, daily: 0, solar: false, water: false, flood: false, steady: false };
   let fresh = 1;
   for (const id of b.upgrades) {
     const u = def.upgrades.find(x => x.id === id);
@@ -162,6 +193,9 @@ export function boostsOf(def: BizDef, b: Pick<BizState, 'upgrades'>): Boosts {
     out.security ||= !!u.security;
     out.manager ||= !!u.manager;
     out.solar ||= u.id === 'solar';
+    out.water ||= !!u.water;
+    out.flood ||= !!u.flood;
+    out.steady ||= !!u.steady;
     out.daily += u.daily ?? 0;
   }
   out.keep = 1 - fresh;
@@ -213,6 +247,10 @@ export function demandOf(def: BizDef, b: BizState, ctx: DayCtx, noise = 1): Dema
   if (news.some(n => n.kind === 'strike')) foot *= f('Matatu strike', def.id === 'boda' ? 1.5 : 0.78);
   if (news.some(n => n.kind === 'order' && n.biz === def.id)) foot *= f('Big order', 1.7);
   if (ctx.rival?.biz === def.id) foot *= f('A rival nearby', b.rep >= 4 ? 0.9 : 0.78);
+  if (isFlood(ctx)) foot *= f('Floods', FLOOD_CROWD[def.id] ?? FLOOD_DEFAULT);
+  if (isDrought(ctx) && DROUGHT_CROWD[def.id]) foot *= f('Dry spell', DROUGHT_CROWD[def.id]!);
+  // water rationing: the county limits car washes that buy their water (a tank of its own keeps washing)
+  if (isDrought(ctx) && def.id === 'carwash' && !boosts.water) foot *= f('Water rationing', CARWASH_RATIONED);
   foot *= f('Reputation', 0.25 + 0.3 * b.rep);
   foot *= f('Advertising', 1 + ADS[b.ads].lift);
   foot *= f('Upgrades', 1 + boosts.footfall);
@@ -320,10 +358,30 @@ export function runDay(def: BizDef, b: BizState, ctx: DayCtx): DayResult {
     stock[p.id] = have;
   }
   if (thief) notes.push(boosts.security ? 'Thieves came at night, but the askari kept them out.' : 'Thieves broke in at night and took stock.');
+  // floodwater in the stall overnight
+  if (isFlood(ctx) && def.products.some(p => p.goods && (stock[p.id] ?? 0) > 0)) {
+    if (boosts.flood) notes.push('Floodwater ran past: the raised floor kept the stock dry.');
+    else {
+      let wet = 0;
+      for (const p of def.products) {
+        if (!p.goods || (p.spoil ?? 0) === 0) continue;
+        const n = Math.floor((stock[p.id] ?? 0) * FLOOD_LOSS);
+        stock[p.id] = (stock[p.id] ?? 0) - n;
+        wet += n * (b.stockCost[p.id] ?? p.cost);
+      }
+      if (wet > 0) {
+        spoiled += wet;
+        notes.push('Floodwater got into the stall at night and spoiled stock.');
+      }
+    }
+  }
 
   // the day's costs
   const wages = rnd(b.staff * def.wage * WAGES[b.wage].mult);
-  const utilities = def.utilities * (boosts.solar ? 0.5 : 1) * (d.blackout && boosts.power && !boosts.solar ? 1.4 : 1);
+  const thirsty = isDrought(ctx) && WATER_USERS.has(def.id) && !boosts.water;
+  const utilities = def.utilities * (boosts.solar ? 0.5 : 1) * (d.blackout && boosts.power && !boosts.solar ? 1.4 : 1) * (thirsty ? DROUGHT_WATER : 1);
+  if (thirsty) notes.push('Water was rationed: you bought it by the jerrycan.');
+  if (isDrought(ctx) && def.id === 'carwash' && !boosts.water) notes.push('Rationing limited how many cars you could wash.');
   const overheads = rnd(def.rent + utilities + boosts.daily);
   const ads = ADS[b.ads].cost;
   let fine = 0;

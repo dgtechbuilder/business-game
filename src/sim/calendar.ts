@@ -50,15 +50,64 @@ export const WEATHER: Record<Weather, { emoji: string; name: string }> = {
 const RAIN_CHANCE = [0.08, 0.08, 0.35, 0.55, 0.45, 0.12, 0.08, 0.08, 0.1, 0.3, 0.45, 0.3];
 
 export function weatherOf(seed: number, day: number): Weather {
+  const spell = spellOf(seed, day);
+  if (spell?.kind === 'flood') return 'rain';
   const r = roll(seed, day, 1);
+  if (spell?.kind === 'drought') return r < 0.2 ? 'cloudy' : 'sunny';
   const rain = RAIN_CHANCE[monthOf(day)];
   if (r < rain) return 'rain';
   return r < rain + 0.25 ? 'cloudy' : 'sunny';
 }
 
+/* ---------------- the climate: dry spells and floods ---------------- */
+
+/* The climate season: in the dry months (January, February, June to September) the rains can fail for a week or two,
+   and in the rainy months (March to May, October to December) a heavy storm can flood the roads for two or three days.
+   Both are worked out from the seed and the day, so the morning paper can warn the player before they decide. None in
+   the first week, so the first days stay a calm lesson. */
+
+export type SpellKind = 'drought' | 'flood';
+export const SPELLS: Record<SpellKind, { emoji: string; name: string }> = {
+  drought: { emoji: '🌵', name: 'Dry spell' },
+  flood: { emoji: '🌊', name: 'Floods' },
+};
+export interface Spell {
+  kind: SpellKind;
+  /** the first day of the spell */
+  since: number;
+  /** the last day of the spell */
+  until: number;
+}
+
+const DRY_MONTHS = new Set([0, 1, 5, 6, 7, 8]);
+const CALM_DAYS = 7;
+const DROUGHT_CHANCE = 0.03;
+const FLOOD_CHANCE = 0.035;
+
+function spellStarting(seed: number, d: number): Spell | null {
+  if (d <= CALM_DAYS) return null;
+  const dry = DRY_MONTHS.has(monthOf(d));
+  if (dry && roll(seed, d, 30) < DROUGHT_CHANCE) return { kind: 'drought', since: d, until: d + 7 + Math.floor(roll(seed, d, 31) * 6) };
+  if (!dry && roll(seed, d, 32) < FLOOD_CHANCE) return { kind: 'flood', since: d, until: d + 1 + Math.floor(roll(seed, d, 33) * 2) };
+  return null;
+}
+
+/** The dry spell or the flood on a day, if there is one (the earliest that started and has not ended). */
+export function spellOf(seed: number, day: number): Spell | null {
+  // a spell that starts while another is on does not count. Spells last at most 13 days; looking back 40 days means
+  // the same chain of spells is found whichever day asks.
+  let on: Spell | null = null;
+  for (let d = Math.max(1, day - 40); d <= day; d++) {
+    if (on && d <= on.until) continue;
+    const s = spellStarting(seed, d);
+    if (s) on = s;
+  }
+  return on && day <= on.until ? on : null;
+}
+
 /* ---------------- the town's news ---------------- */
 
-export type NewsKind = 'blackout' | 'fuel' | 'inspection' | 'thief' | 'rival' | 'order' | 'strike' | 'holiday' | 'school' | 'payday' | 'market';
+export type NewsKind = 'drought' | 'flood' | 'floodWarning' | 'blackout' | 'fuel' | 'inspection' | 'thief' | 'rival' | 'order' | 'strike' | 'holiday' | 'school' | 'payday' | 'market';
 
 export interface News {
   kind: NewsKind;
@@ -111,6 +160,31 @@ export function newsOf(seed: number, day: number, open: readonly BizId[] = BIZ_I
   const wd = weekdayOf(day);
   if (wd === 1 || wd === 4) out.push({ kind: 'market', emoji: '🧺', title: 'Market day', line: 'Farmers and buyers fill the town: groceries and food are busy.', good: true });
   if (day <= 1) return out;
+
+  // the climate: a dry spell or a flood today, or a storm on the way tomorrow
+  const spell = spellOf(seed, day);
+  if (spell?.kind === 'drought') {
+    const left = spell.until - day + 1;
+    out.push({
+      kind: 'drought',
+      emoji: '🌵',
+      title: spell.since === day ? 'The rains have failed: a dry spell' : `Dry spell, day ${day - spell.since + 1}`,
+      line: `Vegetables and maize cost more at the market, water is rationed and car washes are limited. About ${left} more day${left === 1 ? '' : 's'}.`,
+      good: false,
+    });
+  }
+  if (spell?.kind === 'flood') {
+    out.push({
+      kind: 'flood',
+      emoji: '🌊',
+      title: spell.since === day ? 'Floods: roads under water' : 'Still flooded',
+      line: 'Few people can reach town, but bodas get through and stalled cars need the garage. Water gets into stalls without drainage at night.',
+      good: false,
+    });
+  } else {
+    const next = spellOf(seed, day + 1);
+    if (next?.kind === 'flood' && next.since === day + 1) out.push({ kind: 'floodWarning', emoji: '⛈️', title: 'Heavy storms forecast for tomorrow', line: 'Floods are likely: keep stock off the floor, or build drainage.', good: false });
+  }
 
   // a day's surprise events (none on the first day, so the first day is a calm lesson)
   if (roll(seed, day, 11) < 0.1) out.push({ kind: 'blackout', emoji: '🔌', title: 'Power cut until evening', line: 'Businesses that need power work slowly unless they have a generator or solar.', good: false });

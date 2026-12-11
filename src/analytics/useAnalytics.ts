@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useRef, type Dispatch } from 'react';
 import { bizDef, BIZ_IDS, type BizId } from '../sim/catalog';
-import { type Action, type GameState, levelOf, openIds, pathOf, totalStars } from '../state';
+import { type Action, type GameState, climateReady, levelOf, openIds, pathOf, totalStars } from '../state';
+import { spellOf } from '../sim/calendar';
 import { standalone } from '../net/install';
 import { countPage, mpOn, mpRegister, mpTrack } from './mixpanel';
 import { browserOf, deviceOf, keep, kept, locale, randomId, referrerOf, secsSince, utmOf } from './context';
@@ -174,6 +175,8 @@ export function eventsOf(a: GameState, b: GameState, actions: Action[]): Ev[] {
         loan_owed: b.loan?.owed ?? 0,
         town_level: r.levelAfter,
         stars: totalStars(b),
+        climate: spellOf(a.seed, a.day)?.kind ?? 'none',
+        climate_ready: openIds(b).filter(id => climateReady(id, b.biz[id])).length,
       },
     });
     for (const l of r.lines) for (const g of l.newGoals) out.push({ name: 'business_star_earned', props: { business_id: l.id, goal_id: g, day: r.day, stars: b.biz[l.id as BizId].goals.length } });

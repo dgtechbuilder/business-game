@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch } from 'react';
 import { BIZ, BIZ_IDS, bizDef, type BizId } from '../sim/catalog';
-import { WEATHER } from '../sim/calendar';
+import { SPELLS, WEATHER } from '../sim/calendar';
 import { starsOf, type DayCtx } from '../sim/model';
 import { adviceFor } from '../sim/advice';
 import { ctxOf, levelOf, totalStars, dayLine, type Action, type GameState } from '../state';
@@ -146,7 +146,7 @@ export function Town({ s, dispatch, paused, scale }: { s: GameState; dispatch: D
 
       <div className="hud row" style={{ left: '50%', top: 12, transform: 'translateX(-50%)', gap: 6 }}>
         <button type="button" className="hud-chip" onClick={() => dispatch({ type: 'open', modal: { kind: 'news' } })} aria-label="The morning paper">
-          <E size={14}>{w.emoji}</E> {dayLine(s.day)}
+          <E size={14}>{ctx.spell ? SPELLS[ctx.spell.kind].emoji : w.emoji}</E> {dayLine(s.day)}
           {!!news && <span style={{ color: 'var(--yellow)' }}>· 📰 {news}</span>}
         </button>
       </div>
