@@ -200,5 +200,6 @@ export function eventsOf(a: GameState, b: GameState, actions: Action[]): Ev[] {
 }
 
 /** The game was added to the home screen, or the game was kept for offline play (src/net). */
+export const trackShared = (how: string, day: number) => mpTrack('day_shared', { how, day });
 export const trackInstalled = (how: string) => mpTrack('app_installed', { how });
 export const trackOffline = (kept: number, total: number) => mpTrack('offline_download', { kept, total, ready: kept === total });

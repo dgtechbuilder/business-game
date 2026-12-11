@@ -1,10 +1,12 @@
-import { useMemo, type Dispatch } from 'react';
+import { useMemo, useState, type Dispatch } from 'react';
 import { BIZ, bizDef, type BizId } from '../sim/catalog';
 import { SPELLS, WEATHER, WEEKDAYS_LONG, dateOf, MONTHS, weekdayOf } from '../sim/calendar';
 import { GOALS, demandOf } from '../sim/model';
 import { TOWN_GOALS, ctxOf, levelOf, loanLimit, type Action, type GameState } from '../state';
 import { ksh, kshSigned } from '../money';
 import { countryDef } from '../sim/region';
+import { shareDay } from '../share/shareCard';
+import { trackShared } from '../analytics/useAnalytics';
 import { Dialog } from '../components/Page';
 import { Avatar, NEEMA } from '../components/Avatar';
 import { Btn, E, Stars, Tile } from '../components/ui';
@@ -66,12 +68,21 @@ export function PlotDialog({ s, dispatch, id }: { s: GameState; dispatch: Dispat
 
 export function ReportDialog({ s, dispatch }: { s: GameState; dispatch: Dispatch<Action> }) {
   const r = s.report;
+  const [sharing, setSharing] = useState(false);
   if (!r) return null;
   const served = r.lines.reduce((a, l) => a + l.record.served, 0);
   const lost = r.lines.reduce((a, l) => a + l.record.queueLost, 0);
   const newStars = r.lines.reduce((a, l) => a + l.newGoals.length, 0);
   const notes = r.lines.flatMap(l => l.record.notes.map(n => ({ id: l.id, n })));
   const stars = r.profit > 0 ? (r.lines.every(l => l.record.profit > 0) ? 3 : 2) : 1;
+  const share = async () => {
+    setSharing(true);
+    const how = await shareDay(r, s.owner?.name ?? 'Amani', levelOf(s));
+    setSharing(false);
+    trackShared(how, r.day);
+    if (how === 'downloaded') dispatch({ type: 'toast', text: 'Saved the picture: send it from your photos.' });
+    if (how === 'failed') dispatch({ type: 'toast', text: 'Couldn’t make the picture on this phone.' });
+  };
   return (
     <Dialog width={640} label={`Day ${r.day} closed`} onClose={() => dispatch({ type: 'reportDone' })} nav={false}>
       <p className="dialog-title">
@@ -146,7 +157,10 @@ export function ReportDialog({ s, dispatch }: { s: GameState; dispatch: Dispatch
           {r.fee > 0 && <p className="advice is-bad" style={{ padding: '3px 8px' }}>🏧 Overdraft fee {ksh(r.fee)}: your cash went below zero.</p>}
         </div>
       )}
-      <div className="row" style={{ justifyContent: 'center', marginTop: 10 }}>
+      <div className="row" style={{ justifyContent: 'center', marginTop: 10, gap: 10 }}>
+        <Btn kind="ghost" size="big" disabled={sharing} onClick={() => void share()} label="Share my day">
+          Share my day 📤
+        </Btn>
         <Btn size="big" onClick={() => dispatch({ type: 'reportDone' })}>
           Next morning ☀️
         </Btn>
