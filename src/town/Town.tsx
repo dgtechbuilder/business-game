@@ -32,7 +32,7 @@ export function Town({ s, dispatch, paused, scale }: { s: GameState; dispatch: D
     fonts.then(() => {
       if (dead || !canvas.current) return;
       try {
-        api.current = createTown(canvas.current, id => pick.current(id), { width: STAGE_W, height: STAGE_H, reduceMotion: s.settings.reduceMotion });
+        api.current = createTown(canvas.current, id => pick.current(id), { width: STAGE_W, height: STAGE_H, reduceMotion: s.settings.reduceMotion, lighting: s.settings.lighting });
         setReady(true);
       } catch {
         setReady(false);
@@ -52,6 +52,7 @@ export function Town({ s, dispatch, paused, scale }: { s: GameState; dispatch: D
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, plotsKey, ctx.weather]);
   useEffect(() => api.current?.setPaused(paused), [paused, ready]);
+  useEffect(() => api.current?.setLighting(s.settings.lighting), [s.settings.lighting, ready]);
   useEffect(() => api.current?.setPixelRatio(Math.min(2.5, (window.devicePixelRatio || 1) * Math.max(0.5, scale))), [scale, ready]);
 
   // the labels follow their buildings
@@ -100,7 +101,7 @@ export function Town({ s, dispatch, paused, scale }: { s: GameState; dispatch: D
   };
 
   return (
-    <div className="town">
+    <div className="town" data-lighting={s.settings.lighting}>
       <canvas ref={canvas} width={STAGE_W} height={STAGE_H} aria-label="Biashara Town: tap a building to open it" />
       {!ready && <div className="abs" style={{ inset: 0, display: 'grid', placeItems: 'center', color: '#fff', fontWeight: 700, background: 'linear-gradient(180deg,#8fd0ff,#d8955c)' }}>Building Biashara Town…</div>}
 

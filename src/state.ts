@@ -7,6 +7,7 @@ import { dateText } from './sim/calendar';
 import { addStock, boostsOf, dayCtx, emptyCounter, newBiz, priceOf, runDay, starsOf, suggestedStock, thriving, townLevel, wholesale, type BizState, type DayRecord, type GoalId } from './sim/model';
 import { ksh } from './money';
 import { detectCountry, isCountry, setCountry, type Country } from './sim/region';
+import { getLighting, isLighting, setLighting, type LightingId } from './lighting/looks';
 import type { SfxKind } from './sfx';
 
 /* ---------------- screens ---------------- */
@@ -79,6 +80,8 @@ export interface Settings {
   reduceMotion: boolean;
   /** where the town is: the money shown, the holidays and the local names (sim/region.ts) */
   country: Country;
+  /** how the 3D town is lit (src/lighting/looks.ts); also kept on its own in localStorage 'biz-lighting' */
+  lighting: LightingId;
 }
 
 export interface GameState {
@@ -112,7 +115,7 @@ export const START_CASH = 20000;
 /** customers the player can serve at one business's counter in a day */
 export const COUNTER_MAX = 6;
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, music: true, reduceMotion: false, country: detectCountry() };
+export const DEFAULT_SETTINGS: Settings = { sound: true, music: true, reduceMotion: false, country: detectCountry(), lighting: getLighting() };
 
 function freshTown(): Record<BizId, BizState> {
   return Object.fromEntries(BIZ.map(d => [d.id, newBiz(d, d.id === 'mboga', 1)])) as Record<BizId, BizState>;
@@ -226,7 +229,8 @@ export type Action =
   | { type: 'newsDone' }
   | { type: 'takeLoan'; amount: number }
   | { type: 'repayLoan' }
-  | { type: 'setting'; key: Exclude<keyof Settings, 'country'>; value: boolean }
+  | { type: 'setting'; key: Exclude<keyof Settings, 'country' | 'lighting'>; value: boolean }
+  | { type: 'lighting'; look: LightingId }
   | { type: 'country'; country: Country }
   | { type: 'rename'; name: string; look: number }
   | { type: 'toast'; text: string }
@@ -271,6 +275,9 @@ export function reducer(s: GameState, a: Action): GameState {
       if (!isCountry(a.country)) return s;
       setCountry(a.country);
       return { ...s, settings: { ...s.settings, country: a.country } };
+    case 'lighting':
+      if (!isLighting(a.look)) return s;
+      return { ...s, settings: { ...s.settings, lighting: setLighting(a.look) } };
     case 'reset':
       return { ...initialState(), settings: s.settings };
     case 'devSet':
@@ -544,6 +551,8 @@ function loadSaved(): GameState {
     for (const id of BIZ_IDS) if (saved.biz?.[id]) biz[id] = { ...newBiz(bizDef(id)), ...saved.biz[id] };
     const settings = { ...DEFAULT_SETTINGS, ...(saved.settings ?? {}) };
     if (!isCountry(settings.country)) settings.country = DEFAULT_SETTINGS.country;
+    // the look kept on its own key wins (it is saved at once, the game a moment after each change)
+    settings.lighting = getLighting();
     return { ...fresh, ...saved, biz, settings, toast: null, sfx: null, under: null } as GameState;
   } catch {
     return fresh;

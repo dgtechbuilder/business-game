@@ -4,6 +4,7 @@ import { GOALS, profitOver, starsForLevel, starsOf } from '../sim/model';
 import { LOAN_DAYS, LOAN_RATE, OVERDRAFT_FEE, TOWN_GOALS, levelOf, loanLimit, totalStars, type Action, type GameState, type GoalsTab, type WalletTab } from '../state';
 import { ksh, kshSigned, num } from '../money';
 import { COUNTRIES, COUNTRY_IDS, countryDef } from '../sim/region';
+import { LIGHTING_LOOKS, lightingLook } from '../lighting/looks';
 import { Dialog, Page } from '../components/Page';
 import { Avatar, LOOKS, NEEMA } from '../components/Avatar';
 import { Btn, E, Meter, Stars, Switch, Tile } from '../components/ui';
@@ -301,6 +302,19 @@ export function SettingsPage({ s, dispatch }: { s: GameState; dispatch: Dispatch
           <Btn size="small" onClick={() => (dispatch({ type: 'rename', name, look }), dispatch({ type: 'toast', text: 'Saved.' }))}>
             Save
           </Btn>
+          <p className="section-title" style={{ marginTop: 6 }}>
+            Lighting
+          </p>
+          <div className="row" role="radiogroup" aria-label="Lighting" style={{ flexWrap: 'wrap', gap: 5 }}>
+            {LIGHTING_LOOKS.map(l => (
+              <button key={l.id} type="button" role="radio" aria-checked={s.settings.lighting === l.id} data-lighting={l.id} className={`country-btn lighting-btn${s.settings.lighting === l.id ? ' is-on' : ''}`} onClick={() => s.settings.lighting !== l.id && dispatch({ type: 'lighting', look: l.id })}>
+                {l.label}
+              </button>
+            ))}
+          </div>
+          <p className="lead" style={{ fontSize: 8.5 }}>
+            {lightingLook(s.settings.lighting).note}.
+          </p>
         </div>
         <div className="col" style={{ gap: 8 }}>
           <p className="section-title">Sound and motion</p>
