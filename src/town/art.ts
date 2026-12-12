@@ -33,17 +33,92 @@ function toonGradient() {
   return gradient;
 }
 
+/* ---------------- lighting hooks (src/lighting) ---------------- */
+
+/** The rim of light round the edges (Fill + rim): uniforms shared by every toon material, so a change of look
+    rebuilds no shader. At strength 0 (every other look) the term is skipped and the town looks as it always has. */
+export const RIM = {
+  rimColor: { value: new THREE.Color('#ffe0a3') },
+  rimStrength: { value: 0 },
+  rimWidth: { value: 0.42 },
+};
+function rimShader(shader: Parameters<THREE.Material['onBeforeCompile']>[0]) {
+  Object.assign(shader.uniforms, RIM);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nuniform float rimStrength;\nuniform float rimWidth;')
+    .replace(
+      '#include <opaque_fragment>',
+      `if (rimStrength > 0.0) {
+        float facing = abs(dot(normalize(normal), normalize(vViewPosition)));
+        outgoingLight += rimColor * rimStrength * smoothstep(1.0 - rimWidth, 1.0, 1.0 - facing);
+      }
+      #include <opaque_fragment>`,
+    );
+}
+
+/** Colours that glow in Glow + fog, with their share of the glow: shop windows, the grill and the jiko, the clock
+    face, the street lamps' bulbs. */
+const GLOW: Record<string, number> = { '#9fd8ff': 0.3, '#ff6a1a': 1.1, '#ff7a1a': 1.1, '#fffef6': 0.5, '#fff1c2': 1.4 };
+
+/** Lets a material glow: it shines in its own colours (a sign through its picture) with emissiveIntensity, which
+    stays 0 until Glow + fog turns it up, so the material looks as before. Set before the first draw, so turning the
+    glow on and off later rebuilds no shader. */
+export function glowable<T extends THREE.MeshToonMaterial>(m: T, share: number): T {
+  if (m.map) {
+    m.emissive.set('#ffffff');
+    m.emissiveMap = m.map;
+  } else m.emissive.copy(m.color);
+  m.emissiveIntensity = 0;
+  m.userData.glow = share;
+  return m;
+}
+
 const mats = new Map<string, THREE.MeshToonMaterial>();
 /** A toon material in one colour (shared between meshes of the same colour). */
 export function toon(color: string) {
   let m = mats.get(color);
   if (!m) {
     m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
+    m.onBeforeCompile = rimShader;
+    if (GLOW[color]) glowable(m, GLOW[color]);
     mats.set(color, m);
   }
   return m;
 }
-export const toonMap = (map: THREE.Texture, color = '#ffffff') => new THREE.MeshToonMaterial({ color, map, gradientMap: toonGradient() });
+export const toonMap = (map: THREE.Texture, color = '#ffffff') => {
+  const m = new THREE.MeshToonMaterial({ color, map, gradientMap: toonGradient() });
+  m.onBeforeCompile = rimShader;
+  return m;
+};
+
+let haloTex: THREE.Texture | null = null;
+const haloMats = new Map<string, THREE.SpriteMaterial>();
+/** A soft halo of light round a bright thing (a cheap stand-in for bloom: one shared texture, drawn additively).
+    Hidden until Glow + fog shows it. */
+export function halo(color: string, size: number, x = 0, y = 0, z = 0) {
+  if (!haloTex) {
+    haloTex = canvasTexture(64, 64, (g, w) => {
+      const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+      r.addColorStop(0, 'rgba(255,255,255,0.9)');
+      r.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+      r.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = r;
+      g.fillRect(0, 0, w, w);
+    });
+  }
+  let m = haloMats.get(color);
+  if (!m) {
+    m = new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.75 });
+    haloMats.set(color, m);
+  }
+  const s = new THREE.Sprite(m);
+  s.scale.set(size, size, 1);
+  s.position.set(x, y, z);
+  s.visible = false;
+  s.userData.halo = true;
+  s.userData.noOutline = true;
+  return s;
+}
 
 const outlineMat = new THREE.MeshBasicMaterial({ color: PAL.ink, side: THREE.BackSide });
 

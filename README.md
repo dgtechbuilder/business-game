@@ -29,6 +29,7 @@ play-tests. Its colours are **blue and yellow**.
 - [The town: news, weather, the SACCO](#the-town-news-weather-the-sacco)
 - [Screens](#screens)
 - [Design](#design)
+- [Lighting looks](#lighting-looks)
 - [Run it locally](#run-it-locally)
 - [Deploy](#deploy)
 - [Play offline and install to the home screen](#play-offline-and-install-to-the-home-screen)
@@ -182,7 +183,7 @@ where a browser can't share files, the picture downloads instead ([`src/share/sh
 | `#/news`, `#/report` | The morning paper; the last day's report |
 | `#/wallet/cash` · `loan` · `books` | Cash and payments; the SACCO; every business's books |
 | `#/goals/businesses` · `town` | Stars and goals |
-| `#/menu`, `#/settings`, `#/help` | Main menu, settings (name and look, sound, music, reduce motion, start again), how to play |
+| `#/menu`, `#/settings`, `#/help` | Main menu, settings (name and look, lighting, sound, music, reduce motion, country, start again), how to play |
 
 Back and Forward in the browser work, and a typed address opens that screen if the player may go there yet.
 
@@ -207,6 +208,27 @@ Back and Forward in the browser work, and a typed address opens that screen if t
 - **People.** Portraits are drawn in SVG (`src/components/Avatar.tsx`): doeks, braids, afros, fades, a kufi.
 - **Sound.** Made in the browser with Web Audio (`src/sfx.ts`): a ding, a cash-register ka-ching, a fanfare, and a
   soft pentatonic marimba loop; each can be turned off in Settings.
+
+## Lighting looks
+
+*Settings → Lighting* picks how the 3D town is lit. The same four looks, with the same names and order, are in every
+Kunta Content web game:
+
+| Look | What it does in Biashara Town |
+|---|---|
+| **Flat** | One even light, no shading, no shadows, no fog: every colour exactly as painted. The clearest and the quickest to draw. |
+| **Key light** (default) | The sun from one side with cast shadows and a light from the sky: the town as it has always looked. |
+| **Fill + rim** | More light from the sky, a soft fill from the other side, gentler and cheaper shadows, and a warm rim of light round the edges of buildings, people and cars. |
+| **Glow + fog** | Shop signs, lit windows, the nyama grill and the jiko, the clock face and the street lamps glow (with soft halos), the stars and the cash on the HUD glow, and a warm haze tints the far end of the street. |
+
+The choice is kept in `localStorage` under `biz-lighting` (an unknown value opens in Key light) and goes through the
+game's `lighting` action like every other setting. The looks are a table in
+[`src/lighting/looks.ts`](src/lighting/looks.ts) (`ambient`, `key`, `fill`, `rim`, `glow`, `fog`);
+[`src/lighting/apply.ts`](src/lighting/apply.ts) turns one into the town's lights. Switching looks changes lights,
+shared shader uniforms and a few flags, nothing per frame; a shadow map that is no longer needed is disposed. The rim
+is a term in the toon shader, and the glow uses emissive materials and one shared halo sprite instead of a bloom pass,
+so it stays cheap on low-cost phones. On a phone with 2 GB of memory or less (or two cores), the halos are left out
+and the shadow maps are half the size. The labels and the HUD are drawn over the town, so no look hides them.
 
 ## Run it locally
 
@@ -307,7 +329,10 @@ src/
     Town.tsx               the town screen: the 3D street, labels over the plots, the HUD, the coach
     engine.ts              three.js scene: roads, roundabout, plots, traffic, rain, camera, tap to open
     models.ts              buildings for every business, plots for sale, people, bodas, matatus, cars, trees
-    art.ts                 toon materials, ink outlines, painted signs, kitenge prints, awnings
+    art.ts                 toon materials, ink outlines, painted signs, kitenge prints, awnings, rim and halos
+  lighting/
+    looks.ts               the four lighting looks, the saved choice (localStorage biz-lighting)
+    apply.ts               a look turned into the town's lights, shadows, rim, glow and haze
   screens/
     BizPage.tsx            a business: Today, Stock, Prices & ads, Team, Upgrades, Books
     Dialogs.tsx            a plot for sale, the day's report, the morning paper
@@ -349,6 +374,10 @@ docs/                      screenshots for this README; analytics.md, every anal
 - **`tests/region.spec.ts`**: Kenya stays exactly as it was; the money follows the country (with cents for cedis and
   rand); each country keeps its own holidays; the local names, and a move back restores the Kenyan ones; and, in
   Chromium, moving the town to Nigeria in Settings shows naira and the Suya Spot, and stays after a reload.
+- **`tests/lighting.spec.ts`**: the four lighting looks keep their ids, labels and order; the choice is saved under
+  `biz-lighting` and read back, and anything else falls back to Key light; each look sets the town's lights (Key
+  light exactly as before, rain included); and, in Chromium, each look picked in Settings draws without an error and
+  stays after a reload.
 - **`tests/share.spec.ts`**: Share my day sends a 1080 × 1080 picture, the day in words and the game's link (with no
   screen or query in it); where files can't be shared, the picture downloads.
 - **`tests/sim.spec.ts`**, no browser: every business makes money over two weeks when stocked and fairly priced; empty

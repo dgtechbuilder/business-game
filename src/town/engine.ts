@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 import { BIZ_IDS, type BizId } from '../sim/catalog';
 import type { Weather } from '../sim/calendar';
-import { PAL, addOutlines, signTexture, stripes, toon, toonMap } from './art';
+import { PAL, addOutlines, halo, signTexture, stripes, toon, toonMap } from './art';
+import { applyLighting, createRig } from '../lighting/apply';
+import { DEFAULT_LIGHTING, type LightingId } from '../lighting/looks';
 import { acacia, ball, bodaBike, box, buildBiz, buildPlot, car, matatu, palm, panel, person, pole, roundTree } from './models';
 
 /** Where each business stands: x along the road, and the row (-1: on the main road; 1: on Soko Road, in front). */
@@ -41,6 +43,8 @@ export interface TownApi {
   /** screen position (stage pixels) of the label spot over a plot, or null when off screen */
   labelAt(id: BizId): { x: number; y: number; scale: number } | null;
   focus(id: BizId): void;
+  /** the lighting look (src/lighting): Flat, Key light, Fill + rim or Glow + fog */
+  setLighting(id: LightingId): void;
   setPaused(p: boolean): void;
   /** the drawing buffer's pixels per stage pixel (the screen's density times the stage's scale) */
   setPixelRatio(r: number): void;
@@ -49,7 +53,7 @@ export interface TownApi {
 
 type Mover = { obj: THREE.Object3D; axis: 'x' | 'z'; lane: number; speed: number; min: number; max: number; pos: number; bob?: boolean; dir: 1 | -1 };
 
-export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => void, opts: { width: number; height: number; reduceMotion: boolean }): TownApi {
+export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => void, opts: { width: number; height: number; reduceMotion: boolean; lighting?: LightingId }): TownApi {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.setSize(opts.width, opts.height, false);
@@ -59,7 +63,6 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
   const scene = new THREE.Scene();
   const skyColor = new THREE.Color(PAL.sky);
   scene.background = skyColor.clone();
-  scene.fog = new THREE.Fog(skyColor.clone(), 70, 150);
 
   const camera = new THREE.PerspectiveCamera(32, opts.width / opts.height, 0.5, 400);
   const target = new THREE.Vector3(-7, 0, -5);
@@ -70,21 +73,14 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
   };
   placeCamera();
 
-  const hemi = new THREE.HemisphereLight('#d8ecff', '#c48a5a', 1.25);
-  scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#fff3dc', 2.1);
-  sun.position.set(25, 50, 30);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  const sc = sun.shadow.camera;
-  sc.left = -60;
-  sc.right = 60;
-  sc.top = 40;
-  sc.bottom = -40;
-  sc.near = 1;
-  sc.far = 140;
-  sun.shadow.bias = -0.0008;
-  scene.add(sun);
+  // the sky light, the sun with its shadows and the far haze (Key light, the default, is the town as it always was);
+  // src/lighting/apply.ts sets them for the chosen look
+  const rig = createRig(renderer, scene, skyColor.clone());
+  let lighting: LightingId = opts.lighting ?? DEFAULT_LIGHTING;
+  const relight = () => {
+    applyLighting(rig, lighting);
+    canvas.dataset.lighting = lighting;
+  };
 
   /* ---------------- the ground, the road and the roundabout ---------------- */
 
@@ -156,6 +152,7 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
   clock.position.set(0, 7.5, 0.81);
   clock.userData.noOutline = true;
   tower.add(clock);
+  tower.add(halo('#fff6d8', 2.4, 0, 7.5, 0.95));
   const hand = box(0.08, 0.5, 0.04, '#1b1d2b', 0, 7.48, 0.84);
   hand.userData.noOutline = true;
   tower.add(hand);
@@ -303,12 +300,13 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
   let weather: Weather = 'sunny';
   function setWeather(w: Weather) {
     weather = w;
-    const sky = new THREE.Color(w === 'rain' ? '#8f9db0' : w === 'cloudy' ? '#b7d3ea' : PAL.sky);
-    (scene.background as THREE.Color).copy(sky);
-    (scene.fog as THREE.Fog).color.copy(sky);
-    sun.intensity = w === 'rain' ? 0.9 : w === 'cloudy' ? 1.5 : 2.1;
-    hemi.intensity = w === 'rain' ? 1.05 : 1.25;
+    rig.sky.set(w === 'rain' ? '#8f9db0' : w === 'cloudy' ? '#b7d3ea' : PAL.sky);
+    (scene.background as THREE.Color).copy(rig.sky);
+    // as before the looks: the sun at 2.1 / 1.5 / 0.9 and the sky light at 1.25 / 1.05 in Key light
+    rig.dim.sun = w === 'rain' ? 0.9 / 2.1 : w === 'cloudy' ? 1.5 / 2.1 : 1;
+    rig.dim.sky = w === 'rain' ? 1.05 / 1.25 : 1;
     rain.visible = w === 'rain';
+    relight();
   }
 
   /* ---------------- input: pan, zoom, tap ---------------- */
@@ -391,13 +389,23 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
   let glide: { from: THREE.Vector3; to: THREE.Vector3; k: number } | null = null;
   const smokes: THREE.Mesh[] = [];
   const spins: THREE.Mesh[] = [];
+  const glowSet = new Set<THREE.Material>();
   const collectAnimated = () => {
     smokes.length = 0;
     spins.length = 0;
+    rig.halos.length = 0;
+    rig.nightOnly.length = 0;
+    glowSet.clear();
     scene.traverse(o => {
       if (o.userData.smoke) smokes.push(o as THREE.Mesh);
       if (o.userData.spin) spins.push(o as THREE.Mesh);
+      if (o.userData.halo) rig.halos.push(o);
+      if (o.userData.nightOnly) rig.nightOnly.push(o);
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !m.userData.outline) for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (mat.userData.glow) glowSet.add(mat);
     });
+    rig.glowing.length = 0;
+    rig.glowing.push(...glowSet);
   };
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
@@ -450,6 +458,8 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
     }
     renderer.render(scene, camera);
   };
+  collectAnimated();
+  relight();
   raf = requestAnimationFrame(frame);
 
   const v = new THREE.Vector3();
@@ -458,6 +468,7 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
       for (const id of BIZ_IDS) setPlot(id, view.plots[id]);
       collectAnimated();
       if (view.weather !== weather) setWeather(view.weather);
+      else relight();
     },
     labelAt(id) {
       const c = plotCenter(id);
@@ -469,6 +480,11 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
     focus(id) {
       const c = plotCenter(id);
       glide = { from: target.clone(), to: new THREE.Vector3(c.x, 0, c.z * 0.3 - 2), k: 0 };
+    },
+    setLighting(id) {
+      if (id === lighting) return;
+      lighting = id;
+      relight();
     },
     setPaused(p) {
       paused = p;
@@ -486,6 +502,7 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('wheel', onWheel);
+      rig.sun.shadow.dispose();
       renderer.dispose();
       scene.traverse(o => {
         const m = o as THREE.Mesh;

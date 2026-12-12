@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { BIZ, bizDef, type BizId } from '../sim/catalog';
 import { ksh } from '../money';
-import { PAL, canvasTexture, hairBoard, kitengeTexture, matatuTexture, signTexture, stripes, toon, toonMap, wallText } from './art';
+import { PAL, canvasTexture, glowable, hairBoard, halo, kitengeTexture, matatuTexture, signTexture, stripes, toon, toonMap, wallText } from './art';
 
 /* ---------------- shapes ---------------- */
 
@@ -28,9 +28,9 @@ export function ball(r: number, color: string, x = 0, y = 0, z = 0, seg = 10) {
   m.castShadow = true;
   return m;
 }
-/** A flat panel showing a texture (a sign), facing +z. */
+/** A flat panel showing a texture (a sign), facing +z. Signs glow in Glow + fog. */
 export function panel(w: number, h: number, tex: THREE.Texture, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toonMap(tex));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glowable(toonMap(tex), 0.5));
   m.position.set(x, y, z);
   m.userData.noOutline = true;
   return m;
@@ -212,11 +212,19 @@ export function palm(s = 1) {
   }
   return g;
 }
-/** A wooden power pole, as along every small-town road. */
+/** A wooden power pole, as along every small-town road. Its street lamp is lit (and seen) only in Glow + fog. */
 export function pole() {
   const g = new THREE.Group();
   g.add(cyl(0.12, 0.16, 7, '#6b4a2e', 0, 0, 0, 6));
   g.add(box(1.6, 0.12, 0.12, '#6b4a2e', 0, 6.4, 0));
+  const lamp = new THREE.Group();
+  lamp.add(box(0.08, 0.08, 1, '#2a2d36', 0, 5.9, 0.5));
+  lamp.add(box(0.36, 0.14, 0.3, '#2a2d36', 0, 5.84, 1));
+  lamp.add(ball(0.13, '#fff1c2', 0, 5.78, 1, 8));
+  lamp.add(halo('#ffd27a', 2.6, 0, 5.7, 1));
+  lamp.visible = false;
+  lamp.userData.nightOnly = true;
+  g.add(lamp);
   return noLine(g);
 }
 
@@ -297,6 +305,7 @@ export function buildBiz(id: BizId): THREE.Group {
       g.add(box(3.4, 0.45, 0.4, '#6b4a2e', -0.6, 0, 2.8));
       g.add(cyl(0.45, 0.35, 0.7, '#3a3f4a', 2.3, 0, 1.6, 10));
       g.add(cyl(0.5, 0.5, 0.08, '#ff7a1a', 2.3, 0.7, 1.6, 10));
+      g.add(halo('#ff9a3c', 2.2, 2.3, 0.95, 1.6));
       smoke(g, 2.3, 1, 1.6);
       for (const [i, x] of [[0, -1.6], [2, 0.4]] as const) {
         const p = person(i + 4, { sit: true });
@@ -358,6 +367,7 @@ export function buildBiz(id: BizId): THREE.Group {
       for (let i = 0; i < 4; i++) {
         const cloth = panel(0.9, 1.8, kitengeTexture(i), -2.4 + i * 1.6, 1.6, 1.25);
         (cloth.material as THREE.Material).side = THREE.DoubleSide;
+        (cloth.material as THREE.Material).userData.glow = 0; // cloth is not lit from inside
         g.add(cloth);
       }
       for (const x of [-2.6, 2.6]) {
@@ -401,6 +411,7 @@ export function buildBiz(id: BizId): THREE.Group {
       g.add(box(1.8, 0.9, 0.9, '#3a3f4a', 2.4, 0, 0.6));
       g.add(box(1.7, 0.08, 0.8, '#ff6a1a', 2.4, 0.9, 0.6));
       for (let i = 0; i < 4; i++) g.add(noLine(box(0.3, 0.12, 0.2, '#7a2e1a', 1.8 + i * 0.4, 1, 0.6)));
+      g.add(halo('#ff8a2a', 2.8, 2.4, 1.25, 0.6));
       smoke(g, 2.4, 1.2, 0.6);
       for (const [x, z] of [[-1.8, 1.8], [0.6, 2.4]] as const) {
         g.add(cyl(0.7, 0.7, 0.08, '#f7f4ec', x, 0.75, z, 12));
@@ -497,6 +508,7 @@ export function buildBiz(id: BizId): THREE.Group {
         c.fillText('DIESEL 172', 8, 85);
         c.fillText('PARAFFIN 160', 4, 130);
       }), 4.6, 5.9, 3.12));
+      g.add(halo('#ffd84a', 3, 4.6, 5.9, 3.3));
       const c = car('#d62828');
       c.position.set(-1.6, 0, 2.2);
       c.rotation.y = Math.PI / 2;
