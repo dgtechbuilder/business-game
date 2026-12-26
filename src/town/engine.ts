@@ -379,6 +379,16 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
   canvas.addEventListener('pointerup', onUp);
   canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('wheel', onWheel, { passive: false });
+  // a game controller's right stick and triggers (public/pads.js)
+  const onPad = (e: Event) => {
+    const d = (e as CustomEvent<{ x: number; z: number; zoom: number }>).detail;
+    target.x += d.x;
+    target.z += d.z;
+    dist *= d.zoom;
+    clampTarget();
+    placeCamera();
+  };
+  window.addEventListener('biz:pan', onPad);
 
   /* ---------------- the loop ---------------- */
 
@@ -502,6 +512,7 @@ export function createTown(canvas: HTMLCanvasElement, onPick: (id: BizId) => voi
       canvas.removeEventListener('pointerup', onUp);
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('wheel', onWheel);
+      window.removeEventListener('biz:pan', onPad);
       rig.sun.shadow.dispose();
       renderer.dispose();
       scene.traverse(o => {

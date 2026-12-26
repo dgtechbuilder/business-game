@@ -29,6 +29,7 @@ play-tests. Its colours are **blue and yellow**.
 - [The town: news, weather, the SACCO](#the-town-news-weather-the-sacco)
 - [Screens](#screens)
 - [Design](#design)
+- [Game controllers](#game-controllers)
 - [Lighting looks](#lighting-looks)
 - [Run it locally](#run-it-locally)
 - [Deploy](#deploy)
@@ -208,6 +209,14 @@ Back and Forward in the browser work, and a typed address opens that screen if t
 - **People.** Portraits are drawn in SVG (`src/components/Avatar.tsx`): doeks, braids, afros, fades, a kufi.
 - **Sound.** Made in the browser with Web Audio (`src/sfx.ts`): a ding, a cash-register ka-ching, a fanfare, and a
   soft pentatonic marimba loop; each can be turned off in Settings.
+
+## Game controllers
+
+Xbox, PlayStation, Nintendo Switch, 8BitDo and other USB pads, and clip-on phone controllers play the whole game: connect one
+and press any button. The stick or D-pad moves between buttons, A / ✕ chooses, B / ○ goes back, the right stick looks around the
+town, the triggers zoom, the bumpers change a page's section and Start opens the menu. Select (or F2) lists the controls and sets
+up unusual controllers. The arrow keys and Enter work the same way, so no mouse is needed. `public/pad.js` reads the controllers and
+`public/pads.js` is this game's mapping; `tests/controller.spec.ts` plays it with pretend controllers.
 
 ## Lighting looks
 
