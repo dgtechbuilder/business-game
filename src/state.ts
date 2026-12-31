@@ -114,8 +114,10 @@ export interface GameState {
 export const START_CASH = 20000;
 /** customers the player can serve at one business's counter in a day */
 export const COUNTER_MAX = 6;
+/** every third customer in a row served right first time leaves a tip for certain, and a bigger one */
+export const TIP_STREAK = 3;
 
-export const DEFAULT_SETTINGS: Settings = { sound: true, music: true, reduceMotion: false, country: detectCountry(), lighting: getLighting() };
+export const DEFAULT_SETTINGS: Settings = { sound: true, music: true, reduceMotion: typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, country: detectCountry(), lighting: getLighting() };
 
 function freshTown(): Record<BizId, BizState> {
   return Object.fromEntries(BIZ.map(d => [d.id, newBiz(d, d.id === 'mboga', 1)])) as Record<BizId, BizState>;
@@ -387,7 +389,7 @@ function play(s: GameState, a: Action): GameState {
           cost += n * p.cost;
         }
       }
-      b = { ...b, stock, counter: { served: b.counter.served + 1, right: b.counter.right + (a.right ? 1 : 0), revenue: b.counter.revenue + revenue, tips: b.counter.tips + a.tip, cost: b.counter.cost + cost } };
+      b = { ...b, stock, counter: { served: b.counter.served + 1, right: b.counter.right + (a.right ? 1 : 0), revenue: b.counter.revenue + revenue, tips: b.counter.tips + a.tip, cost: b.counter.cost + cost, streak: a.right ? (b.counter.streak ?? 0) + 1 : 0 } };
       return { ...setBiz(s, a.id, b), cash: s.cash + revenue + a.tip, ledger: entry(s, `${def.short}: served a customer${a.tip ? ' (with a tip)' : ''}`, revenue + a.tip, a.id), sfx: sfx('coin') };
     }
     case 'closeDay':

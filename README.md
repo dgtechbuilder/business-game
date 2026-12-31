@@ -108,6 +108,13 @@ the balance check.
 7. **The team.** Morale follows wages and workload; an unhappy team works slower, and someone may quit.
 8. **The counter.** The player can serve up to six customers a business a day by hand. Each one asks for something
    in the town's mix of Swahili, Sheng and English; served right first time lifts satisfaction, and some tip.
+   Every third in a row served right first time leaves a sure tip, twice the usual one.
+9. **Good neighbours.** Each open business sends a few customers to two others (a matatu crowd at the petrol station
+   shops at the supermarket): 5% more of a crowd for each open neighbour (`NEIGHBOURS` in `src/sim/model.ts`). The
+   plot for sale says who helps whom, and the Today page lists it with the other reasons.
+
+The day's report ends with the **nearest star** across the street, measured from the real numbers (reputation out of
+4, profit towards the opening cost, days towards a week). It never fills up until the star is earned.
 
 **Shangazi Neema's advice** (`src/sim/advice.ts`) turns every number that cost money into a plain sentence with the
 tab that fixes it: "Yesterday you ran out of tomatoes", "14 customers gave up on the queue: hire another worker or

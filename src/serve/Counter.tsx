@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch } from 'react';
 import { bizDef, type BizId, type Product } from '../sim/catalog';
 import { priceOf } from '../sim/model';
-import { COUNTER_MAX, type Action, type GameState } from '../state';
+import { COUNTER_MAX, TIP_STREAK, type Action, type GameState } from '../state';
 import { ksh } from '../money';
 import { Avatar, customerLook } from '../components/Avatar';
 import { Btn, E } from '../components/ui';
@@ -99,7 +99,10 @@ export function Counter({ s, dispatch, id }: { s: GameState; dispatch: Dispatch<
       setMistake(true);
       return;
     }
-    const tip = !mistake && Math.random() < 0.5 ? Math.max(10, Math.round((bill * 0.05) / 10) * 10) : 0;
+    // three right first time in a row: a sure tip, twice the usual
+    const inRow = !mistake && ((b.counter.streak ?? 0) + 1) % TIP_STREAK === 0;
+    const usual = Math.max(10, Math.round((bill * 0.05) / 10) * 10);
+    const tip = mistake ? 0 : inRow ? usual * 2 : Math.random() < 0.5 ? usual : 0;
     setMood('right');
     setSaid(`${pick(THANKS, Math.random())}${tip ? ` Keep ${ksh(tip)} for yourself.` : ''}`);
     dispatch({ type: 'serve', id, items: order.items, right: !mistake, tip });
@@ -113,6 +116,9 @@ export function Counter({ s, dispatch, id }: { s: GameState; dispatch: Dispatch<
     }, 1300);
   };
 
+  const streak = b.counter.streak ?? 0;
+  // a full row stays lit while the customer says thank you
+  const pips = mistake ? 0 : streak > 0 && streak % TIP_STREAK === 0 && mood === 'right' ? TIP_STREAK : streak % TIP_STREAK;
   const done = left <= 0 && mood !== 'right';
   const empty = !order && !done;
   return (
@@ -164,8 +170,14 @@ export function Counter({ s, dispatch, id }: { s: GameState; dispatch: Dispatch<
           <br />
           💵 {ksh(b.counter.revenue)} sales · {ksh(b.counter.tips)} tips
         </p>
-        <p className="lead" style={{ fontSize: 8.5, marginTop: 6 }}>
-          Every customer served right first time lifts today’s satisfaction.
+        <div className="streak" role="img" aria-label={`${streak} right in a row. ${TIP_STREAK} in a row earns a sure tip.`}>
+          {Array.from({ length: TIP_STREAK }, (_, i) => (
+            <i key={i} className={i < pips ? 'on' : undefined} />
+          ))}
+          <span>{pips === TIP_STREAK ? 'Sure tip!' : `${TIP_STREAK - pips} more in a row: a sure tip`}</span>
+        </div>
+        <p className="lead" style={{ fontSize: 8.5, marginTop: 5 }}>
+          Right first time also lifts today’s satisfaction.
         </p>
       </div>
 

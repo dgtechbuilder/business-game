@@ -1,7 +1,7 @@
 import { useMemo, useState, type Dispatch } from 'react';
-import { BIZ, bizDef, type BizId } from '../sim/catalog';
+import { BIZ, BIZ_IDS, bizDef, type BizId } from '../sim/catalog';
 import { SPELLS, WEATHER, WEEKDAYS_LONG, dateOf, MONTHS, weekdayOf } from '../sim/calendar';
-import { GOALS, demandOf } from '../sim/model';
+import { GOALS, NEIGHBOURS, NEIGHBOUR_LIFT, demandOf, neighboursOf, nextStar } from '../sim/model';
 import { TOWN_GOALS, ctxOf, levelOf, loanLimit, type Action, type GameState } from '../state';
 import { ksh, kshSigned } from '../money';
 import { countryDef } from '../sim/region';
@@ -20,6 +20,8 @@ export function PlotDialog({ s, dispatch, id }: { s: GameState; dispatch: Dispat
   const short = s.cash < def.open;
   const wages = def.staffStart * def.wage;
   const loan = loanLimit(s);
+  const sends = BIZ_IDS.filter(x => NEIGHBOURS[x].includes(id));
+  const names = (ids: BizId[]) => ids.map(x => `${bizDef(x).emoji} ${bizDef(x).short}`).join(' or ');
   const canBorrow = !s.loan && short && s.cash + loan >= def.open;
   return (
     <Dialog plank={locked ? 'Locked plot' : 'Plot for sale'} width={560} label={def.name} onClose={() => dispatch({ type: 'close' })}>
@@ -44,7 +46,11 @@ export function PlotDialog({ s, dispatch, id }: { s: GameState; dispatch: Dispat
         <Tile label="Team" value={`${def.staffStart} workers`} sub={`${ksh(wages)} a day in wages`} />
         <Tile label="Busiest" value={WEEKDAYS_LONG[def.week.indexOf(Math.max(...def.week))]} sub={def.rain < 0.9 ? 'Quiet in the rain' : def.rain > 1.1 ? 'Busy in the rain' : 'Rain or shine'} />
       </div>
-      <div className="row" style={{ justifyContent: 'center', marginTop: 12, gap: 8 }}>
+      <p className="lead" style={{ textAlign: 'center', marginTop: 8 }}>
+        🤝 <b>Good neighbours:</b> gets more customers when you also have {names(NEIGHBOURS[id])}
+        {sends.length > 0 && <>, and sends some to {names(sends)}</>}.
+      </p>
+      <div className="row" style={{ justifyContent: 'center', marginTop: 8, gap: 8 }}>
         {locked ? (
           <p className="lead" style={{ textAlign: 'center' }}>
             🔒 Reach <b>town level {def.level}</b> to open this ({(def.level - 1) * 3} stars). Earn stars by making your businesses successful: each has five goals.
@@ -75,6 +81,10 @@ export function ReportDialog({ s, dispatch }: { s: GameState; dispatch: Dispatch
   const newStars = r.lines.reduce((a, l) => a + l.newGoals.length, 0);
   const notes = r.lines.flatMap(l => l.record.notes.map(n => ({ id: l.id, n })));
   const stars = r.profit > 0 ? (r.lines.every(l => l.record.profit > 0) ? 3 : 2) : 1;
+  // the star that is nearest across the street, measured on the businesses as they stand after the close
+  const near = BIZ.map(d => ({ d, n: nextStar(d, s.biz[d.id]) }))
+    .filter((x): x is { d: (typeof BIZ)[number]; n: NonNullable<ReturnType<typeof nextStar>> } => !!x.n)
+    .sort((a, b) => b.n.value - a.n.value)[0];
   const share = async () => {
     setSharing(true);
     const how = await shareDay(r, s.owner?.name ?? 'Amani', levelOf(s));
@@ -138,6 +148,17 @@ export function ReportDialog({ s, dispatch }: { s: GameState; dispatch: Dispatch
           })}
         </tbody>
       </table>
+      {near && (
+        <div className="next-star" data-goal={near.n.goal}>
+          <span>
+            <E>{near.d.emoji}</E> <b>Nearest star:</b> {near.d.short}, {GOALS.find(g => g.id === near.n.goal)!.name.toLowerCase()}
+          </span>
+          <i>
+            <u style={{ width: `${Math.round(near.n.value * 100)}%` }} />
+          </i>
+          <small>{near.n.goal === 'loved' ? `${near.n.have.toFixed(1)} of ${near.n.need} stars reputation` : near.n.goal === 'week' ? `${near.n.have} of ${near.n.need} days` : `${ksh(near.n.have)} of ${ksh(near.n.need)}`}</small>
+        </div>
+      )}
       {(notes.length > 0 || r.newTownGoals.length > 0 || r.fee > 0 || r.managerBought > 0) && (
         <div className="col" style={{ gap: 3, maxHeight: 64, overflowY: 'auto' }}>
           {r.newTownGoals.map(g => {
@@ -178,7 +199,7 @@ export function NewsDialog({ s, dispatch }: { s: GameState; dispatch: Dispatch<A
   const busy = open
     .map(d => {
       const now = demandOf(d, s.biz[d.id], ctx).footfall;
-      const usual = d.footfall * (0.25 + 0.3 * s.biz[d.id].rep);
+      const usual = d.footfall * (0.25 + 0.3 * s.biz[d.id].rep) * (1 + NEIGHBOUR_LIFT) ** neighboursOf(d.id, ctx.open).length;
       return { d, f: now / usual };
     })
     .sort((a, b) => b.f - a.f);
