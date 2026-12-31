@@ -16,6 +16,8 @@ export interface Counter {
   tips: number;
   /** what the goods handed over had cost, or the supplies the services used */
   cost: number;
+  /** customers served right first time in a row, up to now (saves made before this had none) */
+  streak?: number;
 }
 
 export interface DayRecord {
@@ -70,7 +72,7 @@ export interface BizState {
   goals: GoalId[];
 }
 
-export const emptyCounter = (): Counter => ({ served: 0, right: 0, revenue: 0, tips: 0, cost: 0 });
+export const emptyCounter = (): Counter => ({ served: 0, right: 0, revenue: 0, tips: 0, cost: 0, streak: 0 });
 
 export function newBiz(def: BizDef, open = false, day = 1): BizState {
   return {
@@ -106,6 +108,8 @@ export interface DayCtx {
   rival: { biz: BizId; since: number } | null;
   /** a dry spell or a flood today (the climate season) */
   spell: Spell | null;
+  /** the player's businesses open today: neighbours send each other customers */
+  open: readonly BizId[];
 }
 
 /** The day's conditions. `open`: the businesses open today (the news is about them). */
@@ -121,11 +125,35 @@ export function dayCtx(seed: number, day: number, open?: readonly BizId[]): DayC
     fuelUp: fuelUpOn(seed, day),
     rival: rivalOn(seed, day, open),
     spell: spellOf(seed, day),
+    open: open ?? [],
   };
 }
 
 const HOLIDAY: Record<BizId, number> = { mboga: 1.1, kibanda: 0.8, kinyozi: 1.2, carwash: 1.2, kitenge: 1.3, mpesa: 0.9, boda: 1.2, nyama: 1.55, posho: 0.6, duka: 1.2, garage: 0.5, petrol: 1.1 };
 const SCHOOL: Partial<Record<BizId, number>> = { kitenge: 1.6, duka: 1.2, mpesa: 1.2, kinyozi: 1.15 };
+
+/* ---------------- good neighbours ---------------- */
+
+/** Who sends customers to whom: a business gets a little more of a crowd for each of these the player has open. */
+export const NEIGHBOURS: Record<BizId, BizId[]> = {
+  mboga: ['kibanda', 'posho'],
+  kibanda: ['boda', 'garage'],
+  kinyozi: ['kitenge', 'nyama'],
+  carwash: ['petrol', 'nyama'],
+  kitenge: ['kinyozi', 'mpesa'],
+  mpesa: ['duka', 'boda'],
+  boda: ['duka', 'mboga'],
+  nyama: ['carwash', 'kinyozi'],
+  posho: ['mboga', 'duka'],
+  duka: ['mpesa', 'petrol'],
+  garage: ['boda', 'petrol'],
+  petrol: ['garage', 'carwash'],
+};
+/** How much more of a crowd each open neighbour brings. */
+export const NEIGHBOUR_LIFT = 0.05;
+/** The neighbours open today that send customers to this business. */
+export const neighboursOf = (id: BizId, open: readonly BizId[]) => NEIGHBOURS[id].filter(n => open.includes(n));
+
 const FUEL_GOODS = new Set(['petrol', 'diesel', 'paraffin']);
 
 /* ---------------- the climate season ---------------- */
@@ -254,6 +282,7 @@ export function demandOf(def: BizDef, b: BizState, ctx: DayCtx, noise = 1): Dema
   foot *= f('Reputation', 0.25 + 0.3 * b.rep);
   foot *= f('Advertising', 1 + ADS[b.ads].lift);
   foot *= f('Upgrades', 1 + boosts.footfall);
+  for (const n of neighboursOf(def.id, ctx.open)) foot *= f(`${bizDef(n).short} next door`, 1 + NEIGHBOUR_LIFT);
   foot *= noise;
 
   const want: Record<string, number> = {};
@@ -497,6 +526,28 @@ export function goalsOf(def: BizDef, b: BizState): GoalId[] {
   if (b.rep >= 4) got.add('loved');
   if (b.total.profit >= def.open) got.add('payback');
   return GOALS.map(g => g.id).filter(id => got.has(id));
+}
+
+/** How far a business is to its nearest star, from the real numbers: 0 to 1 and the numbers in words. Goals that are
+    simply yes or no (the first customers, a day with a profit) have no distance. */
+export interface NextStar {
+  goal: GoalId;
+  /** 0 to 1, never quite 1: a goal reached is a star */
+  value: number;
+  /** what the numbers are, for the screen to format */
+  have: number;
+  need: number;
+}
+export function nextStar(def: BizDef, b: BizState): NextStar | null {
+  if (!b.open) return null;
+  const got = new Set(b.goals);
+  const out: NextStar[] = [];
+  const add = (goal: GoalId, have: number, need: number) => have > 0 && !got.has(goal) && out.push({ goal, have, need, value: Math.min(0.99, have / need) });
+  add('loved', b.rep, 4);
+  add('payback', b.total.profit, def.open);
+  const h = b.history;
+  if (h.length < 7 && h.length > 0 && h.reduce((a, r) => a + r.profit, 0) > 0) add('week', h.length, 7);
+  return out.sort((a, z) => z.value - a.value)[0] ?? null;
 }
 
 /** Stars a business has earned: one a goal. */
